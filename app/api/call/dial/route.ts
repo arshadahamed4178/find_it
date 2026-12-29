@@ -3,6 +3,7 @@ import { mask, toIndian } from "@/lib/contacts";
 import { fail, readEnv } from "@/lib/env";
 import { google, googleError } from "@/lib/google";
 import { greeting } from "@/lib/greetings";
+import { isHelpline } from "@/lib/helpline";
 import { phoneSettings } from "@/lib/phone";
 import { agentVariables, SARVAM_ENV } from "@/lib/sarvam";
 
@@ -68,7 +69,8 @@ export async function POST(request: Request) {
         maps.values.GOOGLE_MAPS_API_KEY,
         "internationalPhoneNumber",
       );
-      to = toIndian(String(place?.internationalPhoneNumber ?? ""));
+      const number = String(place?.internationalPhoneNumber ?? "");
+      to = isHelpline(number) ? null : toIndian(number);
     } catch (err) {
       return fail(googleError(err), 502);
     }

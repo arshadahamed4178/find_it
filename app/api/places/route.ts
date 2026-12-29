@@ -1,5 +1,6 @@
 import { fail, readEnv } from "@/lib/env";
 import { decodePolyline, measureRoute, type Point } from "@/lib/geo";
+import { isHelpline } from "@/lib/helpline";
 import { google, googleError, PLACE_FIELDS, toPlace } from "@/lib/google";
 
 const MAX_THROUGH = 20;
@@ -7,7 +8,6 @@ const MAX_THROUGH = 20;
 // the road, but not those on the next street.
 const MAX_OFF = 25;
 const MAX_SEARCHES = 20;
-const MAX_RESULTS = 60; // spare ones replace places the user already added
 
 // Places where someone could have left something and staff can answer.
 const SHOP_TYPES = [
@@ -29,7 +29,7 @@ type Nearby = Parameters<typeof toPlace>[0] & {
   userRatingCount?: number;
 };
 
-/** Finds shops right beside the route, best and most spread out first. */
+/** Finds every shop right beside the route, in route order. */
 async function shopsOnRoute(path: Point[], key: string) {
   const line = measureRoute(path);
   // Google's own "along route" search strays kilometres from the line, so
@@ -62,7 +62,7 @@ async function shopsOnRoute(path: Point[], key: string) {
   );
 
   const seen = new Set<string>();
-  const left = answers
+  return answers
     .flatMap((a) => (a?.places ?? []) as Nearby[])
     .flatMap((p) => {
       const place = toPlace(p);
@@ -72,26 +72,13 @@ async function shopsOnRoute(path: Point[], key: string) {
       const shut = p.businessStatus && p.businessStatus !== "OPERATIONAL";
       if (off > MAX_OFF || shut || NOT_SHOPS.test(p.primaryType ?? ""))
         return [];
-      // Prefer places right on the road that can be called and are busy.
+      if (isHelpline(p.nationalPhoneNumber)) return []; // a neighbour is picked
+      // Prefer busy places right on the road.
       const score =
-        ((place.phone ? 1 : 0.4) * Math.log10(10 + (p.userRatingCount ?? 0))) /
-        (1 + off / MAX_OFF);
-      return [{ place, along, score }];
-    });
-
-  // Take the best shop, then keep adding the one that best fills a gap.
-  const picked: ((typeof left)[number] & { rank: number })[] = [];
-  while (left.length && picked.length < MAX_RESULTS) {
-    const value = (c: (typeof left)[number]) =>
-      c.score *
-      Math.min(line.length, ...picked.map((p) => Math.abs(p.along - c.along)));
-    const best = left.reduce((a, b) => (value(b) > value(a) ? b : a));
-    left.splice(left.indexOf(best), 1);
-    picked.push({ ...best, rank: picked.length });
-  }
-  return picked
-    .sort((a, b) => a.along - b.along)
-    .map(({ place, rank }) => ({ ...place, rank }));
+        Math.log10(10 + (p.userRatingCount ?? 0)) / (1 + off / MAX_OFF);
+      return [{ ...place, along: along / line.length, score }];
+    })
+    .sort((a, b) => a.along - b.along);
 }
 
 /** Turns a chosen place or pin into a Google waypoint. */

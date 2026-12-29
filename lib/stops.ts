@@ -37,8 +37,8 @@ export type Place = {
   point: Point;
 };
 
-/** A place on the route; rank 0 is Google's best suggestion. */
-export type Found = Place & { rank: number };
+/** A place on the route: how far along it is (0 to 1) and how good a pick. */
+export type Found = Place & { along: number; score: number };
 
 export const MAX_ALONG = 40;
 

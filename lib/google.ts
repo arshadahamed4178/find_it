@@ -1,4 +1,5 @@
 import "server-only";
+import { isHelpline } from "@/lib/helpline";
 import type { Place } from "@/lib/stops";
 
 export const PLACE_FIELDS = [
@@ -23,7 +24,9 @@ export function toPlace(p: GooglePlace): Place | null {
     id: p.id,
     name: p.displayName.text,
     address: p.formattedAddress ?? "",
-    phone: p.nationalPhoneNumber ?? "",
+    phone: isHelpline(p.nationalPhoneNumber)
+      ? ""
+      : (p.nationalPhoneNumber ?? ""),
     point: [p.location.longitude, p.location.latitude],
   };
 }

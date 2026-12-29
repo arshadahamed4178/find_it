@@ -6,6 +6,7 @@ import Contacts from "@/components/contacts";
 import EndField from "@/components/end-field";
 import GoogleMap from "@/components/google-map";
 import { INPUT, PRIMARY, SCROLL, SECONDARY } from "@/components/ui";
+import { spread } from "@/lib/spread";
 import {
   joinLine,
   LANGUAGES,
@@ -191,20 +192,15 @@ export default function FindIt() {
   /** Rebuilds the list: places added by hand, then the best route places. */
   function arrange(own: Added[], onRoute: Found[], count: number) {
     setStops((prev) => {
-      const chosen = new Set(
-        onRoute
-          .filter((p) => !own.some((o) => o.id === p.id))
-          .sort((a, b) => a.rank - b.rank)
-          .slice(0, count)
-          .map((p) => p.id),
-      );
       const ticked = new Set(prev.filter((s) => s.visited).map((s) => s.id));
+      const others = onRoute.filter((p) => !own.some((o) => o.id === p.id));
       return [
         ...own.filter((p) => p.visited),
         ...own.filter((p) => !p.visited),
-        ...onRoute
-          .filter((p) => chosen.has(p.id))
-          .map((p) => ({ ...p, visited: ticked.has(p.id) })),
+        ...spread(others, count, ticked).map((p) => ({
+          ...p,
+          visited: ticked.has(p.id),
+        })),
       ].map((p) => ({ ...p, status: "waiting" as const }));
     });
     setLines([]);

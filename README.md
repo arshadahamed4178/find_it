@@ -16,7 +16,8 @@ the video are simulated and the places on its call list are made up.
 1. **Describe the item** and set From and To. You can search for a place, drop a
    pin or use GPS. Add places you visited or passed.
 2. **Google Maps draws the route**, and the app picks up to 40 places within
-   25 metres of it. You can drag the route to change it.
+   25 metres of it, split evenly from start to end. You can drag the route to
+   change it.
 3. **Click Find it.** Places you visited are asked first.
 4. **The agent talks to each place.** It checks it has the right place, says what
    happened and asks if anyone found the item. If they did, it asks where it was
@@ -91,6 +92,7 @@ Practice asks one place at a time. In test and live:
 - The transcript appears after the call.
 - Only Indian numbers are called.
 - Live calls go out only from 9 AM to 9 PM, India time, after you confirm.
+- Places that only list a company helpline (1800 or 1860) are skipped.
 
 Calls cost Sarvam credits and are recorded, and the agent does not announce the
 recording. You are responsible for following the rules on automated and recorded
