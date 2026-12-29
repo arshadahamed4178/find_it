@@ -44,7 +44,8 @@ export async function POST(request: Request) {
   if (phone.mode === "test") {
     const index = Number(body?.testIndex);
     const tester = phone.testers[Number.isInteger(index) ? index : 0];
-    if (!tester) return fail("Your contacts have changed. Refresh.", 409);
+    if (!tester)
+      return fail("The contacts you added have changed. Refresh.", 409);
     to = tester.phone;
     who = `${tester.name || "your contact"}, `;
   } else {
@@ -117,7 +118,10 @@ export async function POST(request: Request) {
 
   const data = await res.json().catch(() => null);
   if (res.ok && typeof data?.attempt_id === "string")
-    return Response.json({ attemptId: data.attempt_id, dialed: who + mask(to) });
+    return Response.json({
+      attemptId: data.attempt_id,
+      dialed: who + mask(to),
+    });
 
   const reason = String(
     data?.error?.data?.details ?? data?.error?.message ?? data?.detail ?? "",

@@ -649,7 +649,7 @@ export default function FindIt() {
             {settings.debug ? "Debug mode: " : "Real mode: "}
           </b>
           {settings.debug
-            ? "The agent phones only your contacts. They act as the shopkeepers, so no real shop gets a call."
+            ? "The agent phones only the contacts you added. They act as the shopkeepers, so no real shop gets a call."
             : "The agent phones the real places on your route, from 9 AM to 9 PM."}
           {settings.forced && " Real is locked."}
         </p>
@@ -1086,7 +1086,7 @@ export default function FindIt() {
                         Calls go to the real places
                       </span>
                     ) : settings.mode === "test" ? (
-                      "Calls go to your contacts"
+                      "Calls go to the contacts you added"
                     ) : (
                       "Practice: you answer in this browser"
                     ))}

@@ -212,7 +212,7 @@ export default function Contacts({
         {settings.mode === "practice" && (
           <p className="mt-3 rounded-md bg-panel p-3 text-sm text-muted wide:text-xs">
             There is no Sarvam phone number yet, so you answer in this browser.
-            Your contacts will ring once a number is connected.
+            The contacts you added will be called once a number is connected.
           </p>
         )}
 
