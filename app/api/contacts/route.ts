@@ -14,7 +14,7 @@ const show = (phone: string) =>
     ? mask(phone)
     : phone.replace(/^\+91(\d{5})/, "$1 ");
 
-/** Lists or changes the people in test-numbers.json who ring in test mode. */
+/** Lists or changes the people in test-numbers.json who ring in debug mode. */
 export async function POST(request: Request) {
   // Other websites cannot send JSON here, so they cannot add numbers.
   if (!request.headers.get("content-type")?.startsWith("application/json"))

@@ -9,20 +9,34 @@ Built for the Sarvam Year-End Hackathon, in the *Stop Procrastinating* track.
 ![Find It showing a route in Chennai and the places to ask](docs/search.png)
 
 **Demo video:** [find-it.mp4](find-it.mp4) (15 seconds, no sound). The calls in
-the video are simulated and the places on its call list are made up.
+the video are simulated, the places on its call list are made up, and it shows an
+earlier design.
+
+## How to use it
+
+New here? [Set it up](#run-it) first.
+
+1. **Say what you lost.** Add a description and notes if they help, and pick the
+   language the agent should speak.
+2. **Set From and To.** Search for a place, drop a pin or use GPS. Add any places
+   you visited or passed.
+3. **Choose how many places to ask** with the slider, then click **Find places on
+   my route**. Tick the ones you visited, as they are asked first.
+4. **Check the switch at the top.** **Debug** rings only your own contacts, which
+   you add in the **Contacts** tab. **Real** rings the places.
+5. **Click Find it** and watch the **Calls** tab. When a place turns green, open it
+   to see where your item is and who has it.
+
+On a phone, step 1 has its own screen. Click **Next** to reach the route and map.
 
 ## How it works
 
-1. **Describe the item** and set From and To. You can search for a place, drop a
-   pin or use GPS. Add places you visited or passed.
-2. **Google Maps draws the route**, and the app picks up to 40 places within
-   25 metres of it, split evenly from start to end. You can drag the route to
-   change it.
-3. **Click Find it.** Places you visited are asked first.
-4. **The agent talks to each place.** It checks it has the right place, says what
-   happened and asks if anyone found the item. If they did, it asks where it was
-   found and who has it.
-5. **The app acts on the answer:**
+Google Maps draws the route, and the app picks up to 40 places within 25 metres of
+it, split evenly from start to end. Drag the route to change it.
+
+On each call, the agent checks it has the right place, says what happened and asks
+if anyone found the item. If they did, it asks where it was found and who has it.
+Then the app acts on the answer:
 
 | Answer | What happens |
 | --- | --- |
@@ -31,11 +45,7 @@ the video are simulated and the places on its call list are made up.
 | No answer (phone calls) | Tried once more, a minute later |
 | Unclear | You decide: Yes or No |
 
-**Find it** opens the **Calls** tab, which tracks every call with its result,
-transcript and recording. If there is nobody to call yet, it opens **Contacts**.
-
-It works on phones, tablets and laptops. On a phone, Search has two steps: what
-you lost, then the route and map.
+Every call keeps its result, transcript and recording in the **Calls** tab.
 
 The agent can open in 11 languages: Tamil, English, Hindi, Telugu, Kannada,
 Malayalam, Bengali, Marathi, Gujarati, Punjabi and Odia.
@@ -72,11 +82,14 @@ voice agent and a Google Maps key.
    commit `.env.local`.
 5. **Start it** with `npm run dev`, then open http://localhost:3000.
 
-Browsers only allow the microphone and GPS on `localhost` or `https`.
+To open the app on a phone on the same Wi-Fi, use the **Network** address that
+`npm run dev` prints. Browsers only allow the microphone and GPS on `localhost`
+or `https`, so those two do not work there. Anyone on that Wi-Fi can open the app
+too, so set `APP_PASSWORD` if you share it.
 
 ## Who gets called
 
-It starts in practice mode, so no phone rings until you set up a Sarvam number.
+Until you set up a Sarvam number, the app is in practice mode and no phone rings.
 
 | Mode | Settings in `.env.local` | Who answers |
 | --- | --- | --- |
@@ -94,8 +107,9 @@ Practice asks one place at a time. In Debug and Real:
   the app cannot hang up a phone call.
 - The transcript appears after the call.
 - Only Indian numbers are called.
-- Live calls go out only from 9 AM to 9 PM, India time, after you confirm.
-- Places that only list a company helpline (1800 or 1860) are skipped.
+- In Real, calls go out only from 9 AM to 9 PM, India time, after you confirm.
+- Places that only list a company helpline (1800 or 1860) are left out, and
+  another place nearby is picked if there is one.
 
 Calls cost Sarvam credits and are recorded, and the agent does not announce the
 recording. You are responsible for following the rules on automated and recorded
@@ -105,8 +119,9 @@ calls.
 
 ### In the browser (no phone needed)
 
-You play the person answering, so use a computer with a microphone. This uses a
-few Sarvam credits.
+This is practice mode, so leave `SARVAM_CONNECTION_ID` and `SARVAM_PHONE_NUMBER`
+empty. You play the person answering, so use a computer with a microphone. It
+uses a few Sarvam credits.
 
 1. Open http://localhost:3000 and leave the item as "black wallet".
 2. Under **Visited**, search for any place and pick it.
@@ -138,13 +153,14 @@ route**. Drag the orange line to change the route.
      and **Other Contact** above the keyboard.
    - **Laptop:** **Import from Google Contacts** reads a `.csv` or `.vcf` export.
      Only the people you tick are saved.
-4. Click **Find it**. Your contacts' phones ring instead of the places.
+4. Add a place or find some on your route, then click **Find it**. Your contacts'
+   phones ring instead of the places.
 5. Let one call ring out. It should show **No answer** and be tried again after a
    minute.
 
-Contacts are saved in `test-numbers.json`, which git ignores, so the numbers stay
-private. The tab shows what is in that file, and you can also edit it by hand; `test-numbers.example.json` shows the
-format. Hosts that do not let the app save files, such as Vercel, cannot store
+Contacts are saved in `test-numbers.json`, which git ignores, so they are not
+uploaded with the code. The tab shows what is in that file, and you can also edit
+it by hand; `test-numbers.example.json` shows the format. Hosts that do not let the app save files, such as Vercel, cannot store
 contacts.
 
 ### Check the code
@@ -164,10 +180,11 @@ npm run build
 
 - **Working:** route and place search, the map, browser voice calls with the real
   agent, results and recordings
-- **Built, not yet tried with a real phone:** test and live calls. They have only
-  been tested against a stand-in for Sarvam's phone service
-- **Needs checking:** full voice calls have only been tried in English, and the
-  opening lines in the other languages need a native speaker's review
+- **Built, not yet tried with a real phone:** calls in Debug and Real. They have
+  only been tested against a stand-in for Sarvam's phone service
+- **Needs checking:** full voice calls have only been tried in English. Tamil,
+  Hindi and Telugu were tried by text chat. A native speaker should review the
+  opening lines in the other languages
 
 ## Licence
 
