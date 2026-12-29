@@ -24,10 +24,11 @@ export const viewport: Viewport = { themeColor: "#0f1428" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
+      suppressHydrationWarning // browsers add their own tags to the page
       lang="en"
       className={`${plex.variable} ${tamil.variable} antialiased`}
     >
-      <body>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   );
 }

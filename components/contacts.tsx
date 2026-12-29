@@ -1,6 +1,12 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { INPUT, PRIMARY, SCROLL, SECONDARY } from "@/components/ui";
 import { post } from "@/lib/agent";
 import { mask, readContactFile, type FilePerson } from "@/lib/contact-file";
@@ -27,8 +33,8 @@ const isApple = () =>
 const MAX_CONTACTS = 50;
 const SHOWN = 100;
 
-/** The top bar button, and the panel that says who rings while testing. */
-export default function DebugMode({
+/** The Contacts tab: shows and changes the people in test-numbers.json. */
+export default function Contacts({
   settings,
   busy,
   onSettings,
@@ -37,13 +43,15 @@ export default function DebugMode({
   busy: boolean;
   onSettings: (settings: Settings) => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [onPhone, setOnPhone] = useState(false);
+  // This tab is only drawn in the browser, so the device can be checked here.
+  const [onPhone] = useState(
+    () => Boolean(picker()) || matchMedia("(pointer: coarse)").matches,
+  );
   const [hint, setHint] = useState(false); // how to do it on an iPhone
   const nameRef = useRef<HTMLInputElement | null>(null);
   // People from a contacts file. They stay in this browser until added.
@@ -84,13 +92,18 @@ export default function DebugMode({
     }
   }
 
-  function open() {
-    dialogRef.current?.showModal();
-    setOnPhone(
-      Boolean(picker()) || matchMedia("(pointer: coarse)").matches,
-    );
-    change({ op: "list" });
-  }
+  // Reads the file again whenever the page is looked at, so edits made by hand
+  // show up here.
+  useEffect(() => {
+    const load = () =>
+      post("/api/contacts", { op: "list" }).then(
+        (answer) => setContacts(answer.contacts),
+        (err: Error) => setMessage(err.message),
+      );
+    load();
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
+  }, []);
 
   async function turn(debug: boolean) {
     setMessage("");
@@ -114,6 +127,12 @@ export default function DebugMode({
   async function pickFromPhone() {
     setMessage("");
     if (!picker() && isApple()) {
+      if (/CriOS|FxiOS|EdgiOS/.test(navigator.userAgent)) {
+        setMessage(
+          "On an iPhone only Safari can fill in a contact. Open this page in Safari, or type the number.",
+        );
+        return;
+      }
       // Safari offers contacts above the keyboard once a name field is active.
       setHint(true);
       nameRef.current?.focus();
@@ -167,50 +186,9 @@ export default function DebugMode({
   }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={open}
-        aria-haspopup="dialog"
-        className={`${SECONDARY} flex shrink-0 items-center gap-2 px-3`}
-      >
-        <svg
-          viewBox="0 0 20 20"
-          className="size-[18px]"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          aria-hidden
-        >
-          <circle cx="8" cy="6.5" r="3" />
-          <path d="M2.5 16.5c.4-3.2 2.5-5 5.5-5s5.1 1.8 5.5 5M13 3.9a3 3 0 0 1 0 5.2M15.2 12c1.3.8 2.1 2.3 2.3 4.5" />
-        </svg>
-        {settings.mode === "live"
-          ? "Calling real places"
-          : settings.mode === "test" && !settings.testNumbers
-            ? "Add contacts to call"
-            : `Contacts to call${settings.testNumbers ? ` (${settings.testNumbers})` : ""}`}
-      </button>
-
-      <dialog
-        ref={dialogRef}
-        aria-labelledby="debug-title"
-        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-edge bg-navy p-5 text-sm text-white backdrop:bg-black/60"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h2 id="debug-title" className="text-base font-semibold">
-            Who should we call?
-          </h2>
-          <button
-            type="button"
-            onClick={() => dialogRef.current?.close()}
-            className={SECONDARY}
-          >
-            Done
-          </button>
-        </div>
-
+    <div className={`min-h-0 flex-1 overflow-y-auto ${SCROLL}`}>
+      <div className="max-w-xl p-4 text-sm md:px-6 md:py-5">
+        <h2 className="text-base font-semibold">Who should we call?</h2>
         <label className="mt-3 flex items-start gap-3">
           <input
             type="checkbox"
@@ -238,7 +216,7 @@ export default function DebugMode({
         )}
 
         <h3 className="mt-5 border-t border-line pt-4 font-medium">
-          Contacts{contacts?.length ? ` · ${picked} will ring` : ""}
+          My contacts{contacts?.length ? ` · ${picked} will ring` : ""}
         </h3>
         {contacts?.length ? (
           <ul className="mt-1 divide-y divide-line">
@@ -261,7 +239,9 @@ export default function DebugMode({
                     <span className="block truncate font-medium">
                       {c.name || "No name"}
                     </span>
-                    <span className="block text-xs text-muted">{c.number}</span>
+                    <span className="block text-muted tabular-nums">
+                      {c.number}
+                    </span>
                   </span>
                 </label>
                 <button
@@ -444,9 +424,9 @@ export default function DebugMode({
         <p className="mt-3 text-xs text-muted">
           {busy
             ? "Contacts are locked while calls are running."
-            : "Only add people who agreed to be called."}
+            : "Saved in test-numbers.json. Only add people who agreed to be called."}
         </p>
-      </dialog>
-    </>
+      </div>
+    </div>
   );
 }

@@ -33,7 +33,7 @@ export function phoneSettings(debug = false) {
       problem = "Add SARVAM_AGENT_VERSION to .env.local, for example 12.";
     else if (list.problem) problem = list.problem;
     else if (mode === "test" && !testers.length)
-      problem = "Nobody to call yet. Tap \"Add contacts to call\" at the top, then add or tick someone.";
+      problem = "Nobody to call yet. Open the Contacts tab, then add or tick someone.";
     else if (process.env.NODE_ENV === "production" && !read("APP_PASSWORD"))
       problem =
         "Set APP_PASSWORD first, so strangers cannot make calls with your credits.";

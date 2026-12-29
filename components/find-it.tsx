@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import CallDashboard from "@/components/call-dashboard";
-import DebugMode from "@/components/debug-mode";
+import Contacts from "@/components/contacts";
 import EndField from "@/components/end-field";
 import GoogleMap from "@/components/google-map";
 import { INPUT, PRIMARY, SCROLL, SECONDARY } from "@/components/ui";
@@ -96,7 +96,7 @@ export default function FindIt() {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState("");
 
-  const [tab, setTab] = useState<"search" | "calls">("search");
+  const [tab, setTab] = useState<"search" | "calls" | "contacts">("search");
   const calls = useCalls();
   const callCount = calls.length;
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -535,6 +535,7 @@ export default function FindIt() {
             [
               ["search", "Search"],
               ["calls", "Calls"],
+              ["contacts", "Contacts"],
             ] as const
           ).map(([name, label]) => (
             <button
@@ -553,6 +554,11 @@ export default function FindIt() {
                   {callCount}
                 </span>
               )}
+              {name === "contacts" && (settings?.testNumbers ?? 0) > 0 && (
+                <span className="text-xs tabular-nums opacity-80">
+                  {settings?.testNumbers}
+                </span>
+              )}
               {name === "calls" && busy && (
                 <span
                   className="size-2 animate-pulse rounded-full bg-route"
@@ -562,16 +568,6 @@ export default function FindIt() {
             </button>
           ))}
         </div>
-        {settings && (
-          <DebugMode
-            settings={settings}
-            busy={busy}
-            onSettings={(next) => {
-              setSettings(next);
-              setConfirming(false);
-            }}
-          />
-        )}
       </header>
 
       <main
@@ -581,6 +577,7 @@ export default function FindIt() {
         className={`${tab === "search" ? "grid" : "hidden"} min-h-0 flex-1 grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]`}
       >
         <form
+          suppressHydrationWarning
           onSubmit={findPlaces}
           noValidate
           className="flex flex-col gap-1.5 border-b border-line p-4 text-[13px] text-muted"
@@ -588,6 +585,7 @@ export default function FindIt() {
           <label className={ROW}>
             Lost item(s)
             <input
+              suppressHydrationWarning
               className={INPUT}
               value={item}
               maxLength={80}
@@ -598,6 +596,7 @@ export default function FindIt() {
           <label className={ROW}>
             Description
             <input
+              suppressHydrationWarning
               className={INPUT}
               value={description}
               maxLength={200}
@@ -609,6 +608,7 @@ export default function FindIt() {
           <label className={ROW}>
             Additional notes
             <input
+              suppressHydrationWarning
               className={INPUT}
               value={notes}
               maxLength={200}
@@ -620,6 +620,7 @@ export default function FindIt() {
           <label className={`${ROW} mb-2`}>
             Speak in
             <select
+              suppressHydrationWarning
               className={`${INPUT} cursor-pointer px-2`}
               value={language}
               disabled={locked}
@@ -694,6 +695,7 @@ export default function FindIt() {
           <label className="mt-1 flex items-center gap-3">
             <span className="shrink-0">Places to find along the route</span>
             <input
+              suppressHydrationWarning
               type="range"
               min={0}
               max={MAX_ALONG}
@@ -1008,6 +1010,24 @@ export default function FindIt() {
                 ? answerPhone(call.id, found)
                 : answer(activeIndex, found)
             }
+          />
+        </main>
+      )}
+
+      {tab === "contacts" && settings && (
+        <main
+          role="tabpanel"
+          id="panel-contacts"
+          aria-labelledby="tab-contacts"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <Contacts
+            settings={settings}
+            busy={busy}
+            onSettings={(next) => {
+              setSettings(next);
+              setConfirming(false);
+            }}
           />
         </main>
       )}

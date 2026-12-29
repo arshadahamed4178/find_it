@@ -91,6 +91,7 @@ export default function EndField({
       </label>
       <div className="relative">
         <input
+          suppressHydrationWarning
           id={id}
           className={`${INPUT} text-ellipsis ${onLocate ? "pr-20" : "pr-11"}`}
           value={end.text}

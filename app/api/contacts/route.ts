@@ -8,10 +8,13 @@ import {
 } from "@/lib/contacts";
 import { fail } from "@/lib/env";
 
-/**
- * Lists or changes the people who ring in debug mode. The page only ever gets
- * the end of each number.
- */
+/** Online without a password, anyone could open the page, so numbers are cut. */
+const show = (phone: string) =>
+  process.env.NODE_ENV === "production" && !process.env.APP_PASSWORD?.trim()
+    ? mask(phone)
+    : phone.replace(/^\+91(\d{5})/, "$1 ");
+
+/** Lists or changes the people in test-numbers.json who ring in test mode. */
 export async function POST(request: Request) {
   // Other websites cannot send JSON here, so they cannot add numbers.
   if (!request.headers.get("content-type")?.startsWith("application/json"))
@@ -65,7 +68,7 @@ export async function POST(request: Request) {
       contacts: contacts.map((c) => ({
         id: contactId(c.phone),
         name: c.name,
-        number: mask(c.phone),
+        number: show(c.phone),
         on: c.on,
       })),
     },
