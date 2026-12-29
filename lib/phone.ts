@@ -6,11 +6,11 @@ import type { CallMode } from "@/lib/stops";
 const MAX_LIVE_CALLS = 4;
 
 /**
- * Who gets called. Only CALL_TEST_MODE=false may ring real places; anything
- * else, a typo included, rings the ticked contacts in test-numbers.json. The
- * page's debug mode can also switch real calls to contacts, never the reverse.
+ * Who gets called. Debug mode rings the ticked contacts in test-numbers.json.
+ * Real mode rings the places, and needs both the switch in the app and
+ * CALL_TEST_MODE=false; anything else there, a typo included, locks debug mode.
  */
-export function phoneSettings(debug = false) {
+export function phoneSettings(debug = true) {
   const read = (name: string) => process.env[name]?.trim() ?? "";
   const connection = read("SARVAM_CONNECTION_ID");
   const callerId = read("SARVAM_PHONE_NUMBER");

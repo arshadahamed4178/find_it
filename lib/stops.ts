@@ -26,9 +26,6 @@ export type Settings = {
   testNumbers: number;
 };
 
-/** Where the browser remembers the debug mode switch. */
-export const DEBUG_KEY = "find-it-debug";
-
 export type Place = {
   id: string;
   name: string;

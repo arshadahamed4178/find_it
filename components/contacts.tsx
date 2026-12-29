@@ -10,7 +10,7 @@ import {
 import { INPUT, PRIMARY, SCROLL, SECONDARY } from "@/components/ui";
 import { post } from "@/lib/agent";
 import { mask, readContactFile, type FilePerson } from "@/lib/contact-file";
-import { DEBUG_KEY, type Settings } from "@/lib/stops";
+import type { Settings } from "@/lib/stops";
 
 type Contact = { id: string; name: string; number: string; on: boolean };
 type Person = { name?: string; phone?: string };
@@ -109,16 +109,6 @@ export default function Contacts({
     return () => window.removeEventListener("focus", load);
   }, []);
 
-  async function turn(debug: boolean) {
-    setMessage("");
-    try {
-      onSettings(await post("/api/call/mode", { debug }));
-      localStorage.setItem(DEBUG_KEY, debug ? "1" : "0");
-    } catch (err) {
-      setMessage((err as Error).message);
-    }
-  }
-
   async function add(e: FormEvent) {
     e.preventDefault();
     if (await change({ op: "add", people: [{ name, phone }] })) {
@@ -210,25 +200,11 @@ export default function Contacts({
             )}
           </div>
         )}
-        <label className="mt-3 flex items-start gap-3">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-5 shrink-0 accent-lavender"
-            checked={settings.debug}
-            disabled={settings.forced || busy}
-            onChange={(e) => turn(e.target.checked)}
-          />
-          <span>
-            Test mode: call my contacts, not the real places
-            <span className="block text-sm text-muted wide:text-xs">
-              {settings.forced
-                ? "Always on while CALL_TEST_MODE is true in .env.local."
-                : settings.debug
-                  ? "They answer as if they work at each place."
-                  : "Off: Find it calls the real places."}
-            </span>
-          </span>
-        </label>
+        <p className="mt-1 text-muted">
+          {settings.debug
+            ? "The people you tick ring instead of the real places. They answer as if they work there."
+            : "Real is on, so these people will not ring. Switch to Debug at the top to call them."}
+        </p>
         {settings.mode === "practice" && (
           <p className="mt-3 rounded-md bg-panel p-3 text-sm text-muted wide:text-xs">
             There is no Sarvam phone number yet, so you answer in this browser.
@@ -237,7 +213,8 @@ export default function Contacts({
         )}
 
         <h3 className="mt-5 border-t border-line pt-4 font-medium">
-          My contacts{contacts?.length ? ` · ${picked} will ring` : ""}
+          My contacts
+          {contacts?.length && settings.debug ? ` · ${picked} will ring` : ""}
         </h3>
         {contacts?.length ? (
           <ul className="mt-1 divide-y divide-line">

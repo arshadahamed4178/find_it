@@ -81,10 +81,13 @@ It starts in practice mode, so no phone rings until you set up a Sarvam number.
 | Mode | Settings in `.env.local` | Who answers |
 | --- | --- | --- |
 | Practice | `SARVAM_CONNECTION_ID` and `SARVAM_PHONE_NUMBER` empty | You, in the browser |
-| Test | Both filled in, and `CALL_TEST_MODE=true` or test mode on in the app | The contacts you ticked in the **Contacts** tab |
-| Live | Both filled in, `CALL_TEST_MODE=false`, and test mode off in the app | The real places, by phone |
+| Debug | Both filled in | The contacts you ticked in the **Contacts** tab |
+| Real | Both filled in, and `CALL_TEST_MODE=false` | The real places, by phone |
 
-Practice asks one place at a time. In test and live:
+Switch between **Debug** and **Real** at the top of the app. It always starts in
+Debug. Set `CALL_TEST_MODE=true` to lock it there.
+
+Practice asks one place at a time. In Debug and Real:
 
 - Up to 4 calls run at a time.
 - A match stops new calls. Calls already ringing finish by themselves, because
@@ -127,7 +130,7 @@ route**. Drag the orange line to change the route.
 
 1. Get a phone number in the Sarvam dashboard, under **Deploy > Phone Numbers**.
 2. In `.env.local`, fill in `SARVAM_CONNECTION_ID`, `SARVAM_PHONE_NUMBER` and
-   `SARVAM_AGENT_VERSION`. Keep `CALL_TEST_MODE=true`.
+   `SARVAM_AGENT_VERSION`. Leave the app in **Debug**.
 3. Restart the app and open the **Contacts** tab. Add people and tick who should
    ring. Only add people who have agreed to be called.
    - **Android:** **Pick from contacts** needs Chrome and an `https` address.
