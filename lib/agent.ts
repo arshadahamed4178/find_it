@@ -14,6 +14,8 @@ export const LANGUAGES = {
   Gujarati: "ગુજરાતી",
   Punjabi: "ਪੰਜਾਬੀ",
   Odia: "ଓଡ଼ିଆ",
+  Assamese: "অসমীয়া",
+  Konkani: "कोंकणी",
 };
 export type Language = keyof typeof LANGUAGES;
 export type Lost = {

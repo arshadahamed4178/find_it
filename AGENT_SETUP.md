@@ -5,7 +5,7 @@ whether it has the item, and ends the call. Our code picks the place, sends the
 inputs, reads the decision and moves on.
 
 - **Dashboard:** https://indus.sarvam.ai/samvaad
-- **Languages and voice:** 11, chosen in the app (`LANGUAGES` in
+- **Languages and voice:** 13, chosen in the app (`LANGUAGES` in
   `lib/agent.ts`), Nila - Expressive Support Agent, with no background sound
 - **Inputs, sent for each call:** `objects`, `place_name`, `description`,
   `additional_notes`

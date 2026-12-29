@@ -15,6 +15,8 @@ const GREETINGS: Record<Language, string> = {
   Gujarati: "નમસ્તે! શું આ {place} છે?",
   Punjabi: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਕੀ ਇਹ {place} ਹੈ?",
   Odia: "ନମସ୍କାର! ଏହା {place} କି?",
+  Assamese: "নমস্কাৰ! এইটো {place} নেকি?",
+  Konkani: "नमस्कार! हें {place} न्हय?",
 };
 
 export const greeting = (language: Language, place: string) =>

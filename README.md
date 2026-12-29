@@ -47,8 +47,8 @@ Then the app acts on the answer:
 
 Every call keeps its result, transcript and recording in the **Calls** tab.
 
-The agent can open in 11 languages: Tamil, English, Hindi, Telugu, Kannada,
-Malayalam, Bengali, Marathi, Gujarati, Punjabi and Odia.
+The agent can open in 13 languages: Tamil, English, Hindi, Telugu, Kannada,
+Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia, Assamese and Konkani.
 
 ## Who does what
 
@@ -183,7 +183,7 @@ npm run build
 - **Built, not yet tried with a real phone:** calls in Debug and Real. They have
   only been tested against a stand-in for Sarvam's phone service
 - **Needs checking:** full voice calls have only been tried in English. Tamil,
-  Hindi and Telugu were tried by text chat. A native speaker should review the
+  Hindi, Telugu, Assamese and Konkani were tried by text chat. A native speaker should review the
   opening lines in the other languages
 
 ## Licence
