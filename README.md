@@ -92,6 +92,49 @@ Calls cost Sarvam credits and are recorded, and the agent does not announce the
 recording. You are responsible for following the rules on automated and recorded
 calls.
 
+## Test it
+
+### In the browser (no phone needed)
+
+You play the person answering, so use a computer with a microphone. This uses a
+few Sarvam credits.
+
+1. Open http://localhost:3000 and leave the item as "black wallet".
+2. Under **Visited**, search for any place and pick it.
+3. Choose a language under **Speak in**, then click **Find it** and allow the
+   microphone. The place itself is not called.
+4. Answer the agent out loud. Start with "Yes, tell me", then try one of these:
+
+| Say | Expected result |
+| --- | --- |
+| "Yes, we found it near the entrance. The watchman has it." | **Found**, with where it is and who has it |
+| "No, nothing was found here." | **Not found**, then the next place is asked |
+| "I'm not sure." (twice) | **Yes / No** buttons, so you decide |
+
+5. Open **Calls** and click the call to see its transcript and play the recording.
+   Both can take a few seconds to appear.
+
+To test the route, set From and To, move the slider and click **Find places on my
+route**. Drag the orange line to change the route.
+
+### With your own phones
+
+1. Get a phone number in the Sarvam dashboard, under **Deploy > Phone Numbers**.
+2. In `.env.local`, fill in `SARVAM_CONNECTION_ID`, `SARVAM_PHONE_NUMBER` and
+   `SARVAM_AGENT_VERSION`. Keep `CALL_TEST_MODE=true`.
+3. Put your own numbers in `TEST_PHONE_NUMBERS`, separated by commas. Only add
+   people who have agreed to be called.
+4. Restart the app and click **Find it**. Your phones ring instead of the places.
+5. Let one call ring out. It should show **No answer** and be tried again after a
+   minute.
+
+### Check the code
+
+```bash
+npm run lint
+npm run build
+```
+
 ## Before you put it online
 
 - Set `APP_PASSWORD`, so strangers cannot spend your credits.
