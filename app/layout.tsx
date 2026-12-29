@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Noto_Sans_Tamil } from "next/font/google";
+import { IBM_Plex_Sans, Noto_Sans_Tamil } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const plex = IBM_Plex_Sans({
+  variable: "--font-plex",
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+});
 const tamil = Noto_Sans_Tamil({
   variable: "--font-tamil",
   subsets: ["tamil"],
@@ -21,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${tamil.variable} antialiased`}
+      className={`${plex.variable} ${tamil.variable} antialiased`}
     >
       <body>{children}</body>
     </html>

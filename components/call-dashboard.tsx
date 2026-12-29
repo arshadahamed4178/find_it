@@ -2,22 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import Recording from "@/components/recording";
+import { PRIMARY, SCROLL, SECONDARY } from "@/components/ui";
 import { clearCalls, isOpen, useCalls, type CallRecord } from "@/lib/calls";
 import type { Stop } from "@/lib/stops";
 
 const RESULT: Record<CallRecord["status"], { text: string; look: string }> = {
-  calling: { text: "Live", look: "bg-route text-navy" },
-  checking: { text: "Checking", look: "bg-route text-navy" },
-  reply: { text: "Needs you", look: "bg-lavender text-navy" },
-  match: { text: "Found", look: "bg-mint text-navy" },
-  notfound: { text: "Not found", look: "bg-red-500 text-white" },
-  noanswer: { text: "No answer", look: "bg-slate-500 text-white" },
-  retrying: { text: "Retrying", look: "bg-slate-300 text-navy" },
-  failed: { text: "Failed", look: "bg-amber-300 text-navy" },
-  cancelled: { text: "Stopped", look: "bg-line text-muted" },
+  calling: { text: "Live", look: "text-orange-300" },
+  checking: { text: "Checking", look: "text-orange-300" },
+  reply: { text: "Needs you", look: "text-lavender" },
+  match: { text: "Found", look: "text-mint" },
+  notfound: { text: "Not found", look: "text-red-400" },
+  noanswer: { text: "No answer", look: "text-slate-400" },
+  retrying: { text: "Retrying", look: "text-slate-300" },
+  failed: { text: "Failed", look: "text-amber-300" },
+  cancelled: { text: "Stopped", look: "text-muted" },
 };
-const BUTTON =
-  "h-10 rounded-lg border border-line px-4 text-sm font-medium hover:border-lavender md:h-9";
 
 const time = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -52,15 +51,15 @@ export default function CallDashboard({
 
   if (!call)
     return (
-      <p className="rounded-xl border border-dashed border-line p-6 text-sm text-muted">
+      <p className="p-4 text-sm text-muted">
         No calls yet. Start a search and every call will show up here, with its
         transcript and result.
       </p>
     );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <dl className="flex flex-wrap gap-x-8 gap-y-1 border-b border-line px-4 py-3 text-sm">
         {[
           ["Calls", calls.length],
           ["Found", count("match")],
@@ -69,33 +68,33 @@ export default function CallDashboard({
         ].map(([name, value]) => (
           <div
             key={name}
-            className="rounded-xl border border-line bg-panel px-3 py-2"
+            className="flex items-baseline gap-2"
           >
-            <dt className="text-xs text-muted">{name}</dt>
-            <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+            <dt className="text-muted">{name}</dt>
+            <dd className="font-semibold tabular-nums">{value}</dd>
           </div>
         ))}
       </dl>
 
-      <div className="grid min-h-0 flex-1 gap-3 md:grid-cols-[330px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 md:grid-cols-[340px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]">
         <section
           aria-label="All calls"
-          className="flex flex-col gap-3 [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin] md:min-h-0 md:overflow-y-auto"
+          className={`flex flex-col border-b border-line md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0 ${SCROLL}`}
         >
           {searches.map((group, n) => {
             const match = group.find((c) => c.status === "match");
             return (
               <div key={group[0].search}>
-                <h2 className="text-sm font-semibold break-words">
+                <h2 className="px-4 pt-3 text-sm font-semibold break-words">
                   {group[0].item}
                 </h2>
-                <p className="mb-1.5 text-xs break-words text-muted">
+                <p className="px-4 pb-2 text-xs break-words text-muted">
                   {time(group[group.length - 1].startedAt)} ·{" "}
                   {match
                     ? `Found at ${match.place}`
                     : `${group.length} asked, not found yet`}
                 </p>
-                <ul className="flex flex-col gap-1">
+                <ul className="divide-y divide-line border-y border-line">
                   {group.map((c) => (
                     <li key={c.id}>
                       <button
@@ -108,13 +107,13 @@ export default function CallDashboard({
                             block: "nearest",
                           });
                         }}
-                        className={`flex w-full items-center justify-between gap-3 rounded-lg border bg-panel px-2.5 py-1 text-left ${c.id === call.id ? "border-lavender" : "border-line hover:border-lavender/60"}`}
+                        className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left ${c.id === call.id ? "bg-line" : "hover:bg-panel"}`}
                       >
-                        <span className="flex min-w-0 flex-1 items-baseline justify-between gap-2">
-                          <span className="truncate text-sm font-semibold">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
                             {c.place}
                           </span>
-                          <span className="shrink-0 text-xs text-muted">
+                          <span className="block truncate text-xs text-muted">
                             {time(c.startedAt)}
                             {c.endedAt ? ` · ${length(seconds(c))}` : ""} ·{" "}
                             {c.visited ? "visited" : "passed by"}
@@ -128,7 +127,7 @@ export default function CallDashboard({
                     waiting.map((stop) => (
                       <li
                         key={stop.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-line px-2.5 py-1.5 text-sm text-muted"
+                        className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-muted"
                       >
                         <span className="truncate">{stop.name}</span>
                         <span className="shrink-0 text-xs">Up next</span>
@@ -145,7 +144,7 @@ export default function CallDashboard({
               setClearing(!clearing);
             }}
             onBlur={() => setClearing(false)}
-            className="self-start text-xs text-muted underline hover:text-white"
+            className="self-start px-4 py-3 text-xs text-muted underline hover:text-white"
           >
             {clearing ? "Click again to delete all calls" : "Clear history"}
           </button>
@@ -154,7 +153,7 @@ export default function CallDashboard({
         <section
           ref={detailRef}
           aria-label="Call details"
-          className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-4 md:min-h-0"
+          className="flex flex-col gap-4 p-4 md:min-h-0 md:px-6"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -173,7 +172,7 @@ export default function CallDashboard({
           {isOpen(call) && (
             <div className="flex flex-wrap gap-2">
               {call.status === "calling" && !call.attemptId && (
-                <button type="button" onClick={onEnd} className={BUTTON}>
+                <button type="button" onClick={onEnd} className={SECONDARY}>
                   End call
                 </button>
               )}
@@ -182,14 +181,14 @@ export default function CallDashboard({
                   <button
                     type="button"
                     onClick={() => onAnswer(call, true)}
-                    className="h-10 rounded-lg bg-mint px-6 text-sm font-semibold text-navy md:h-9"
+                    className={PRIMARY}
                   >
                     Yes, found
                   </button>
                   <button
                     type="button"
                     onClick={() => onAnswer(call, false)}
-                    className={BUTTON}
+                    className={SECONDARY}
                   >
                     No
                   </button>
@@ -217,8 +216,12 @@ function Badge({ status }: { status: CallRecord["status"] }) {
   const { text, look } = RESULT[status];
   return (
     <span
-      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${look}`}
+      className={`flex shrink-0 items-center gap-1.5 text-xs font-medium ${look}`}
     >
+      <span
+        className={`size-2 rounded-full bg-current ${status === "calling" ? "animate-pulse" : ""}`}
+        aria-hidden
+      />
       {text}
     </span>
   );
@@ -270,17 +273,17 @@ function Transcript({ call }: { call: CallRecord }) {
   return (
     <ol
       ref={boxRef}
-      className="flex max-h-[60dvh] flex-col gap-2 overflow-y-auto [scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin] md:max-h-none md:min-h-0 md:flex-1"
+      className={`flex max-h-[60dvh] flex-col gap-3 overflow-y-auto md:max-h-none md:min-h-0 md:flex-1 ${SCROLL}`}
     >
       {call.lines.map((line, n) => (
         <li
           key={n}
-          className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm break-words ${line.role === "agent" ? "self-start rounded-bl-sm bg-navy" : "self-end rounded-br-sm bg-lavender text-navy"}`}
+          className="grid max-w-3xl grid-cols-[3.5rem_minmax(0,1fr)] text-sm break-words"
         >
-          <span className="block text-xs opacity-70">
+          <span className={line.role === "agent" ? "text-muted" : "font-medium"}>
             {line.role === "agent" ? "Agent" : "Place"}
           </span>
-          {line.text}
+          <span>{line.text}</span>
         </li>
       ))}
     </ol>

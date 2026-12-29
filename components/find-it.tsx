@@ -5,6 +5,7 @@ import CallDashboard from "@/components/call-dashboard";
 import DebugMode from "@/components/debug-mode";
 import EndField from "@/components/end-field";
 import GoogleMap from "@/components/google-map";
+import { INPUT, PRIMARY, SCROLL, SECONDARY } from "@/components/ui";
 import {
   joinLine,
   LANGUAGES,
@@ -46,26 +47,23 @@ const STATUS_TEXT: Record<Status, string> = {
   nophone: "No phone number",
 };
 
-const CARD: Record<Status, string> = {
-  waiting: "border-line bg-panel",
-  calling: "border-route bg-panel",
-  checking: "border-route bg-panel",
-  reply: "border-route bg-panel",
-  failed: "border-red-400 bg-panel",
-  notfound: "border-red-500/70 bg-panel",
-  noanswer: "border-line bg-panel text-muted",
-  retrying: "border-line bg-panel text-muted",
-  nophone: "border-line bg-panel text-muted/70",
-  match: "border-mint bg-mint text-navy",
-  skipped: "border-line bg-panel text-muted/70",
+/** Colour is kept for what a call found. */
+const LOOK: Record<Status, string> = {
+  waiting: "text-muted",
+  calling: "text-orange-300",
+  checking: "text-orange-300",
+  reply: "text-lavender",
+  failed: "text-red-400",
+  notfound: "text-red-400",
+  noanswer: "text-muted",
+  retrying: "text-muted",
+  nophone: "text-muted",
+  match: "",
+  skipped: "text-muted",
 };
+const DIM: Status[] = ["noanswer", "retrying", "nophone", "skipped"];
 
-const INPUT =
-  "mt-0.5 h-10 w-full min-w-0 rounded-lg border border-line bg-navy px-2.5 text-base md:h-9 md:text-sm text-white placeholder:text-muted/60";
-const PRIMARY =
-  "h-10 rounded-lg bg-lavender px-4 text-sm font-semibold md:h-9 text-navy hover:bg-[#cabfff]";
-const SECONDARY =
-  "h-10 rounded-lg border border-line px-4 text-sm font-medium md:h-9 hover:border-lavender";
+const ROW = "grid grid-cols-[6.5rem_minmax(0,1fr)] items-center";
 
 /** A place the user added by hand, from the search box or the map. */
 type Added = Place & { visited: boolean };
@@ -525,13 +523,13 @@ export default function FindIt() {
   const locked = busy || searching;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[1800px] flex-col gap-4 p-4 md:h-dvh md:min-h-[640px] md:px-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-bold tracking-tight">Find It</h1>
+    <div className="flex min-h-dvh flex-col md:h-dvh md:min-h-[640px]">
+      <header className="flex flex-wrap items-center justify-between gap-x-8 border-b border-line px-4 pt-3 sm:h-14 sm:flex-nowrap sm:pt-0">
+        <h1 className="text-lg font-semibold">Find It</h1>
         <div
           role="tablist"
           aria-label="Views"
-          className="order-last flex w-full rounded-lg border border-line p-0.5 text-sm font-medium sm:order-none sm:mr-auto sm:ml-4 sm:w-auto"
+          className="order-last flex w-full gap-6 text-sm font-medium sm:order-none sm:mr-auto sm:h-full sm:w-auto"
         >
           {(
             [
@@ -547,7 +545,7 @@ export default function FindIt() {
               aria-selected={tab === name}
               aria-controls={`panel-${name}`}
               onClick={() => setTab(name)}
-              className={`flex h-9 flex-1 items-center justify-center gap-2 rounded-md px-4 sm:h-8 ${tab === name ? "bg-lavender text-navy" : "text-muted hover:text-white"}`}
+              className={`-mb-px flex h-11 items-center gap-2 border-b-2 sm:h-14 ${tab === name ? "border-lavender text-white" : "border-transparent text-muted hover:text-white"}`}
             >
               {label}
               {name === "calls" && callCount > 0 && (
@@ -580,14 +578,14 @@ export default function FindIt() {
         role="tabpanel"
         id="panel-search"
         aria-labelledby="tab-search"
-        className={`${tab === "search" ? "grid" : "hidden"} min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[330px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]`}
+        className={`${tab === "search" ? "grid" : "hidden"} min-h-0 flex-1 grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]`}
       >
         <form
           onSubmit={findPlaces}
           noValidate
-          className="grid grid-cols-2 gap-x-2 gap-y-2 rounded-xl border border-line bg-panel p-3 text-xs text-muted"
+          className="flex flex-col gap-1.5 border-b border-line p-4 text-[13px] text-muted"
         >
-          <label className="min-w-0">
+          <label className={ROW}>
             Lost item(s)
             <input
               className={INPUT}
@@ -597,7 +595,7 @@ export default function FindIt() {
               onChange={(e) => setItem(e.target.value)}
             />
           </label>
-          <label className="min-w-0">
+          <label className={ROW}>
             Description
             <input
               className={INPUT}
@@ -608,7 +606,7 @@ export default function FindIt() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </label>
-          <label className="col-span-2">
+          <label className={ROW}>
             Additional notes
             <input
               className={INPUT}
@@ -619,10 +617,10 @@ export default function FindIt() {
               onChange={(e) => setNotes(e.target.value)}
             />
           </label>
-          <label className="col-span-2 flex items-center gap-2">
-            <span className="w-14 shrink-0">Speak in</span>
+          <label className={`${ROW} mb-2`}>
+            Speak in
             <select
-              className={`${INPUT} mt-0 cursor-pointer`}
+              className={`${INPUT} cursor-pointer px-2`}
               value={language}
               disabled={locked}
               onChange={(e) => setLanguage(e.target.value as Language)}
@@ -667,12 +665,12 @@ export default function FindIt() {
                 {own.length > 0 && (
                   <ul
                     aria-label={label}
-                    className="col-span-2 flex max-h-16 flex-wrap gap-1.5 overflow-y-auto pl-16"
+                    className="flex max-h-16 flex-wrap gap-1.5 overflow-y-auto pl-[6.5rem]"
                   >
                     {own.map((p) => (
                       <li
                         key={p.id}
-                        className="flex max-w-full items-center rounded-full border border-line pl-2.5 text-white"
+                        className="flex max-w-full items-center rounded bg-line pl-2 text-white"
                       >
                         <span className="truncate">{p.name}</span>
                         <button
@@ -693,8 +691,8 @@ export default function FindIt() {
               </Fragment>
             );
           })}
-          <label className="col-span-2 flex items-center gap-3">
-            <span className="shrink-0">Find along the route</span>
+          <label className="mt-1 flex items-center gap-3">
+            <span className="shrink-0">Places to find along the route</span>
             <input
               type="range"
               min={0}
@@ -702,23 +700,23 @@ export default function FindIt() {
               value={along}
               disabled={locked}
               onChange={(e) => changeAlong(Number(e.target.value))}
-              className="h-8 min-w-0 flex-1 cursor-pointer accent-lavender"
+              className="h-6 min-w-0 flex-1 cursor-pointer accent-lavender"
             />
-            <output className="w-5 text-right text-sm font-semibold text-white">
+            <output className="w-5 text-right text-sm font-medium text-white tabular-nums">
               {along}
             </output>
           </label>
           <button
             type="submit"
             disabled={locked}
-            className={`col-span-2 ${stops.length ? `${SECONDARY} text-white` : PRIMARY}`}
+            className={`mt-1 ${stops.length ? SECONDARY : PRIMARY}`}
           >
             {searching ? "Searching..." : "Find places on my route"}
           </button>
           {error && (
             <p
               role="alert"
-              className="col-span-2 rounded-lg border border-red-400/60 bg-red-950/50 px-3 py-2 break-words text-red-100"
+              className="rounded-md bg-red-950 px-3 py-2 break-words text-red-100"
             >
               {error}
             </p>
@@ -740,10 +738,10 @@ export default function FindIt() {
 
         <section
           aria-label="Results"
-          className="[scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin] md:min-h-0 md:overflow-y-auto"
+          className={`flex flex-col md:min-h-0 md:overflow-y-auto ${SCROLL}`}
         >
           {stops.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">
+            <p className="p-4 text-sm text-muted">
               Add places by search or by tapping the map, find more along your
               route, or both. The agent asks each one.
               {settings?.mode === "practice" &&
@@ -751,83 +749,62 @@ export default function FindIt() {
             </p>
           ) : (
             <>
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <p className="text-xs text-muted">
+              <div className="flex items-baseline justify-between gap-3 px-4 pt-3 pb-1 text-xs text-muted">
+                <p>
                   {fresh
-                    ? `${stops.length} ${stops.length === 1 ? "place" : "places"} to ask. Tick any you visited`
+                    ? `${stops.length} ${stops.length === 1 ? "place" : "places"}. Tick any you visited`
                     : "Visited places first"}
-                  <span className="block">Places from Google Maps</span>
-                  {settings && (
-                    <span
-                      className={`block ${settings.mode === "live" ? "text-route" : ""}`}
-                    >
-                      {settings.mode === "live"
-                        ? "Calls go to the real places"
-                        : settings.mode === "test"
-                          ? "Debug: calls go to your contacts"
-                          : "Practice: you answer in this browser"}
-                    </span>
-                  )}
                 </p>
-                {busy ? (
-                  <button type="button" onClick={reset} className={SECONDARY}>
-                    Start over
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={begin}
-                    onBlur={() => setConfirming(false)}
-                    disabled={searching}
-                    className={PRIMARY}
-                  >
-                    {confirming
-                      ? `Yes, call ${stops.length} real ${stops.length === 1 ? "place" : "places"}`
-                      : finished
-                        ? "Find it again"
-                        : "Find it"}
-                  </button>
-                )}
+                <p className="shrink-0">Places from Google Maps</p>
               </div>
-              <ol className="flex flex-col gap-1.5">
+              <ol className="flex flex-col divide-y divide-line">
                 {stops.map((stop, i) => (
                   <li
                     key={stop.id}
                     ref={i === activeIndex ? activeRef : undefined}
-                    className={`scroll-my-4 rounded-lg border px-2.5 py-1.5 ${CARD[stop.status]}`}
+                    className={`scroll-my-4 px-4 py-2 ${stop.status === "match" ? "bg-mint text-navy" : i === activeIndex ? "bg-panel" : ""}`}
                   >
                     <div className="flex items-start gap-3">
+                      <span
+                        className={`w-4 shrink-0 text-right text-sm tabular-nums ${stop.status === "match" ? "" : "text-muted"}`}
+                      >
+                        {i + 1}
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <h2 className="text-sm font-semibold break-words">
-                          {i + 1}. {stop.name}
+                        <h2
+                          className={`text-sm font-medium break-words ${DIM.includes(stop.status) ? "text-muted" : ""}`}
+                        >
+                          {stop.name}
                         </h2>
                         {stop.status === "match" && stop.whereFound && (
                           <p className="mt-1 text-sm break-words">
-                            <b>Where:</b> {stop.whereFound}
+                            <span className="font-semibold">Where:</span> {stop.whereFound}
                           </p>
                         )}
                         {stop.status === "match" && stop.whoHasIt && (
                           <p className="mt-1 text-sm break-words">
-                            <b>With:</b> {stop.whoHasIt}
+                            <span className="font-semibold">With:</span> {stop.whoHasIt}
                           </p>
                         )}
                         {["match", "notfound"].includes(stop.status) &&
                           stop.notes && (
                             <p className="mt-1 text-sm break-words">
-                              <b>Notes:</b> {stop.notes}
+                              <span className="font-semibold">Notes:</span> {stop.notes}
                             </p>
                           )}
                         {(stop.phone || stop.address) && (
-                          <p className="truncate text-xs opacity-70">
+                          <p
+                            className={`truncate text-xs ${stop.status === "match" ? "" : "text-muted"}`}
+                          >
                             {[stop.phone, stop.address]
                               .filter(Boolean)
                               .join(" · ")}
                           </p>
                         )}
                       </div>
-                      <div className="shrink-0 text-right text-xs">
+                      <div className="max-w-[40%] shrink-0 text-right text-xs">
                         {fresh ? (
-                          <label className="flex cursor-pointer items-center gap-2 py-1">
+                          <label className="flex cursor-pointer items-center gap-2 py-1 text-muted">
                             <input
                               type="checkbox"
                               className="size-4 accent-lavender"
@@ -850,10 +827,17 @@ export default function FindIt() {
                           </label>
                         ) : (
                           <>
-                            <p className="font-medium" aria-live="polite">
+                            <p
+                              className={`font-medium ${LOOK[stop.status]}`}
+                              aria-live="polite"
+                            >
                               {STATUS_TEXT[stop.status]}
                             </p>
-                            <p className="text-xs opacity-70">
+                            <p
+                              className={
+                                stop.status === "match" ? "" : "text-muted"
+                              }
+                            >
                               {stop.visited ? "visited" : "passed by"}
                             </p>
                           </>
@@ -883,7 +867,7 @@ export default function FindIt() {
                             }
                             className={
                               yes
-                                ? "h-10 rounded-lg bg-mint font-semibold text-navy md:h-9"
+                                ? PRIMARY
                                 : SECONDARY
                             }
                           >
@@ -908,8 +892,8 @@ export default function FindIt() {
                                 <span
                                   className={
                                     line.role === "agent"
-                                      ? "text-lavender"
-                                      : "text-mint"
+                                      ? "text-muted"
+                                      : "font-medium"
                                   }
                                 >
                                   {line.role === "agent"
@@ -938,7 +922,7 @@ export default function FindIt() {
                             <button
                               type="button"
                               onClick={() => answer(i, true)}
-                              className="h-11 rounded-lg bg-mint font-semibold text-navy"
+                              className={PRIMARY}
                             >
                               Yes
                             </button>
@@ -966,10 +950,43 @@ export default function FindIt() {
                 ))}
               </ol>
               {noMatch && (
-                <p className="mt-3 text-sm text-muted">
+                <p className="border-t border-line px-4 py-3 text-sm text-muted">
                   No luck at any of these places.
                 </p>
               )}
+              <div className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 border-t border-line bg-navy px-4 py-3">
+                <p className="text-xs text-muted">
+                  {settings &&
+                    (settings.mode === "live" ? (
+                      <span className="text-orange-300">
+                        Calls go to the real places
+                      </span>
+                    ) : settings.mode === "test" ? (
+                      "Calls go to your contacts"
+                    ) : (
+                      "Practice: you answer in this browser"
+                    ))}
+                </p>
+                {busy ? (
+                  <button type="button" onClick={reset} className={SECONDARY}>
+                    Start over
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={begin}
+                    onBlur={() => setConfirming(false)}
+                    disabled={searching}
+                    className={PRIMARY}
+                  >
+                    {confirming
+                      ? `Yes, call ${stops.length} real ${stops.length === 1 ? "place" : "places"}`
+                      : finished
+                        ? "Find it again"
+                        : "Find it"}
+                  </button>
+                )}
+              </div>
             </>
           )}
         </section>

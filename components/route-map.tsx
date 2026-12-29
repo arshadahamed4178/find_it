@@ -30,7 +30,7 @@ const calm = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const COLORS: Record<Status, string> = {
-  waiting: "#4f46e5",
+  waiting: "#1e293b",
   calling: "#f97316",
   checking: "#f97316",
   reply: "#f97316",
@@ -303,7 +303,7 @@ export default function RouteMap({
   return (
     <div
       ref={boxRef}
-      className="relative aspect-[5/4] w-full overflow-hidden rounded-xl border border-line bg-panel md:col-start-2 md:row-span-2 md:row-start-1 md:aspect-auto md:h-full"
+      className="relative aspect-[5/4] w-full overflow-hidden bg-panel md:col-start-2 md:row-span-2 md:row-start-1 md:aspect-auto md:h-full"
     >
       <div
         data-map
@@ -455,7 +455,7 @@ export default function RouteMap({
           </svg>
         )}
       </div>
-      <div className="absolute top-3 right-3 flex flex-col overflow-hidden rounded-lg bg-navy text-xl shadow-lg">
+      <div className="absolute top-3 right-3 flex flex-col overflow-hidden rounded-md bg-navy text-xl shadow-lg">
         <button
           type="button"
           aria-label="Zoom in"
@@ -497,7 +497,7 @@ export default function RouteMap({
       {(picking || (sharp && broken.src === sharp.src)) && (
         <p
           role="status"
-          className="absolute top-3 right-16 left-3 rounded-lg bg-navy px-3 py-2 text-sm"
+          className="absolute top-3 right-16 left-3 rounded-md bg-navy px-3 py-2 text-sm"
         >
           {sharp && broken.src === sharp.src
             ? broken.message || "Loading the map failed."

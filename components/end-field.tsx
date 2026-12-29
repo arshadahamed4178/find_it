@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { INPUT } from "@/components/ui";
 import type { Point } from "@/lib/geo";
 import { isSet, type End } from "@/lib/stops";
+
+const STROKE = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: "1.5",
+  strokeLinecap: "round",
+  strokeLinejoin: "round",
+} as const;
 
 type Suggestion = { placeId: string; text: string };
 
@@ -66,19 +75,24 @@ export default function EndField({
 
   return (
     <div
-      className="relative col-span-2 flex items-center gap-2"
+      className="relative grid grid-cols-[6.5rem_minmax(0,1fr)] items-center"
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
       }}
     >
-      <label htmlFor={id} className="w-14 shrink-0">
+      <label htmlFor={id} className="flex items-center gap-1.5">
         {label}
+        {done && (
+          <svg viewBox="0 0 16 16" className="size-3.5 text-mint" aria-hidden>
+            <path d="m3 8.5 3.2 3.2L13 5" {...STROKE} strokeWidth="2" />
+          </svg>
+        )}
       </label>
-      <div className="flex min-w-0 flex-1 gap-2">
+      <div className="relative">
         <input
           id={id}
-          className={`h-10 w-full min-w-0 rounded-lg border bg-navy px-2.5 text-base md:h-9 md:text-sm text-ellipsis text-white placeholder:text-muted/60 ${done ? "border-mint/70" : "border-line"}`}
+          className={`${INPUT} text-ellipsis ${onLocate ? "pr-20" : "pr-11"}`}
           value={end.text}
           maxLength={200}
           placeholder={placeholder}
@@ -90,15 +104,20 @@ export default function EndField({
             onChange({ text: e.target.value });
           }}
         />
+        <div className="absolute inset-y-0 right-1 flex items-center">
         {onLocate && (
           <button
             type="button"
             disabled={disabled}
             aria-label={`Use my location for ${label}`}
             onClick={onLocate}
-            className="h-10 shrink-0 rounded-lg border border-line px-2.5 font-medium text-white hover:border-lavender md:h-9"
+            title="Use my location"
+            className="grid h-8 w-9 place-items-center rounded text-muted hover:text-white"
           >
-            GPS
+            <svg viewBox="0 0 20 20" className="size-[18px]" aria-hidden>
+              <circle cx="10" cy="10" r="5" {...STROKE} />
+              <path d="M10 2v3M10 15v3M2 10h3M15 10h3" {...STROKE} />
+            </svg>
           </button>
         )}
         {onPick && (
@@ -108,17 +127,25 @@ export default function EndField({
             aria-pressed={picking}
             aria-label={`Pin ${label.toLowerCase()} on the map`}
             onClick={onPick}
-            className={`h-10 shrink-0 rounded-lg border px-2.5 font-medium md:h-9 ${picking ? "border-lavender bg-lavender text-navy" : "border-line text-white hover:border-lavender"}`}
+            title="Choose on the map"
+            className={`grid h-8 w-9 place-items-center rounded ${picking ? "bg-lavender text-navy" : "text-muted hover:text-white"}`}
           >
-            Pin
+            <svg viewBox="0 0 20 20" className="size-[18px]" aria-hidden>
+              <path
+                d="M10 18s5.5-5.2 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 12.8 10 18 10 18Z"
+                {...STROKE}
+              />
+              <circle cx="10" cy="8.5" r="1.8" {...STROKE} />
+            </svg>
           </button>
         )}
+        </div>
       </div>
       {open && (places.length > 0 || problem) && (
         // Keep focus in the field while a suggestion is being clicked.
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-lg border border-line bg-navy shadow-xl"
+          className="absolute top-full right-0 left-0 z-10 mt-1 overflow-hidden rounded-md border border-edge bg-panel shadow-lg md:left-[6.5rem]"
         >
           {places.length > 0 ? (
             <ul>
@@ -126,7 +153,7 @@ export default function EndField({
                 <li key={place.placeId}>
                   <button
                     type="button"
-                    className="w-full px-3 py-2.5 text-left text-white hover:bg-panel focus-visible:bg-panel"
+                    className="w-full px-3 py-2.5 text-left text-white hover:bg-line focus-visible:bg-line"
                     onClick={() => onChange(place)}
                   >
                     {place.text}

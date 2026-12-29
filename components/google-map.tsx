@@ -281,7 +281,7 @@ export default function GoogleMap(
   return (
     <div
       ref={boxRef}
-      className="relative aspect-[4/5] max-h-[70dvh] w-full overflow-hidden rounded-xl border border-line bg-panel md:col-start-2 md:row-span-2 md:row-start-1 md:aspect-auto md:h-full md:max-h-none"
+      className="relative aspect-[4/5] max-h-[70dvh] w-full overflow-hidden bg-panel md:col-start-2 md:row-span-2 md:row-start-1 md:aspect-auto md:h-full md:max-h-none"
     >
       <div ref={holderRef} data-google-map className="absolute inset-0" />
       {!map && (
@@ -293,7 +293,7 @@ export default function GoogleMap(
         <button
           type="button"
           onClick={showAll}
-          className="absolute bottom-7 left-2.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-slate-800 shadow-md hover:bg-slate-100"
+          className="absolute bottom-7 left-2.5 rounded-sm bg-white px-3 py-2 text-sm font-medium text-slate-800 shadow-md hover:bg-slate-100"
         >
           Whole route
         </button>
@@ -301,7 +301,7 @@ export default function GoogleMap(
       {map && picking && (
         <p
           role="status"
-          className="absolute top-16 left-3 rounded-lg bg-navy px-3 py-2 text-sm shadow-lg"
+          className="absolute top-16 left-3 rounded-md bg-navy px-3 py-2 text-sm shadow-lg"
         >
           {PICK_HINT[picking]}
         </p>

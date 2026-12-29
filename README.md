@@ -6,7 +6,7 @@ where it is and who has it.
 
 Built for the Sarvam Year-End Hackathon, in the *Stop Procrastinating* track.
 
-![Find It showing 41 places along a route in Chennai](docs/search.png)
+![Find It showing a route in Chennai and the places to ask](docs/search.png)
 
 **Demo video:** [find-it.mp4](find-it.mp4) (15 seconds, no sound). The calls in
 the video are simulated and the places on its call list are made up.
@@ -76,8 +76,8 @@ It starts in practice mode, so no phone rings until you set up a Sarvam number.
 | Mode | Settings in `.env.local` | Who answers |
 | --- | --- | --- |
 | Practice | `SARVAM_CONNECTION_ID` and `SARVAM_PHONE_NUMBER` empty | You, in the browser |
-| Test | Both filled in, and `CALL_TEST_MODE=true` or **Debug mode** on in the app | The contacts you ticked in **Debug mode** |
-| Live | Both filled in, `CALL_TEST_MODE=false`, and **Debug mode** off | The real places, by phone |
+| Test | Both filled in, and `CALL_TEST_MODE=true` or test mode on in the app | The contacts you ticked in **Contacts to call** |
+| Live | Both filled in, `CALL_TEST_MODE=false`, and test mode off in the app | The real places, by phone |
 
 Practice asks one place at a time. In test and live:
 
@@ -122,11 +122,12 @@ route**. Drag the orange line to change the route.
 1. Get a phone number in the Sarvam dashboard, under **Deploy > Phone Numbers**.
 2. In `.env.local`, fill in `SARVAM_CONNECTION_ID`, `SARVAM_PHONE_NUMBER` and
    `SARVAM_AGENT_VERSION`. Keep `CALL_TEST_MODE=true`.
-3. Restart the app and click **Debug mode** in the top bar. Add contacts and tick
-   who should ring. Only add people who have agreed to be called. In Chrome on
-   Android, over `https`, you can also pick from your phone's contacts. On any
-   device, **Choose from a contacts file** reads a `.vcf` or `.csv` export from
-   Google Contacts or your phone. Only the people you tick are saved.
+3. Restart the app and click **Add contacts to call** in the top bar. Add
+   contacts and tick who should ring. Only add people who have agreed to be
+   called. On a phone, tap **Pick from contacts**. Android needs Chrome and an
+   `https` address. An iPhone uses **AutoFill Contact**, then **Other Contact**,
+   above the keyboard. On a laptop, **Import from Google Contacts** reads a `.csv` or `.vcf` export. Only
+   the people you tick are saved.
 4. Click **Find it**. Your contacts' phones ring instead of the places.
 5. Let one call ring out. It should show **No answer** and be tried again after a
    minute.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { INPUT, PRIMARY, SCROLL, SECONDARY } from "@/components/ui";
 import { post } from "@/lib/agent";
 import { mask, readContactFile, type FilePerson } from "@/lib/contact-file";
 import { DEBUG_KEY, type Settings } from "@/lib/stops";
@@ -8,7 +9,7 @@ import { DEBUG_KEY, type Settings } from "@/lib/stops";
 type Contact = { id: string; name: string; number: string; on: boolean };
 type Person = { name?: string; phone?: string };
 
-/** The phone's own contact list; only Chrome on Android has it. */
+/** The phone's own contact list. Chrome on Android has it; iPhones do not. */
 type ContactPicker = {
   select: (
     fields: string[],
@@ -18,13 +19,13 @@ type ContactPicker = {
 const picker = () =>
   (navigator as Navigator & { contacts?: ContactPicker }).contacts;
 
+/** iPhones and iPads; newer iPads call themselves a Mac. */
+const isApple = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
 const MAX_CONTACTS = 50;
 const SHOWN = 100;
-
-const INPUT =
-  "h-10 w-full min-w-0 rounded-lg border border-line bg-navy px-2.5 text-base text-white placeholder:text-muted/60 md:text-sm";
-const BUTTON =
-  "h-10 rounded-lg border border-line px-4 text-sm font-medium text-white hover:border-lavender disabled:opacity-50";
 
 /** The top bar button, and the panel that says who rings while testing. */
 export default function DebugMode({
@@ -42,7 +43,9 @@ export default function DebugMode({
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [canPick, setCanPick] = useState(false);
+  const [onPhone, setOnPhone] = useState(false);
+  const [hint, setHint] = useState(false); // how to do it on an iPhone
+  const nameRef = useRef<HTMLInputElement | null>(null);
   // People from a contacts file. They stay in this browser until added.
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [people, setPeople] = useState<FilePerson[] | null>(null);
@@ -83,7 +86,9 @@ export default function DebugMode({
 
   function open() {
     dialogRef.current?.showModal();
-    setCanPick(Boolean(picker()));
+    setOnPhone(
+      Boolean(picker()) || matchMedia("(pointer: coarse)").matches,
+    );
     change({ op: "list" });
   }
 
@@ -102,10 +107,26 @@ export default function DebugMode({
     if (await change({ op: "add", people: [{ name, phone }] })) {
       setName("");
       setPhone("");
+      setHint(false);
     }
   }
 
   async function pickFromPhone() {
+    setMessage("");
+    if (!picker() && isApple()) {
+      // Safari offers contacts above the keyboard once a name field is active.
+      setHint(true);
+      nameRef.current?.focus();
+      return;
+    }
+    if (!picker()) {
+      setMessage(
+        isSecureContext
+          ? "This browser does not share contacts. Use Chrome on Android, or type the number."
+          : "Browsers only share contacts on an https page. For now, type the number.",
+      );
+      return;
+    }
     let chosen: Awaited<ReturnType<ContactPicker["select"]>>;
     try {
       chosen = (await picker()?.select(["name", "tel"], { multiple: true })) ?? [];
@@ -151,28 +172,40 @@ export default function DebugMode({
         type="button"
         onClick={open}
         aria-haspopup="dialog"
-        className={`flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium ${settings.debug ? "border-route text-white" : "border-line text-muted hover:text-white"}`}
+        className={`${SECONDARY} flex shrink-0 items-center gap-2 px-3`}
       >
-        <span
-          className={`size-2 rounded-full ${settings.debug ? "bg-route" : "bg-line"}`}
+        <svg
+          viewBox="0 0 20 20"
+          className="size-[18px]"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
           aria-hidden
-        />
-        Debug mode: {settings.debug ? "on" : "off"}
+        >
+          <circle cx="8" cy="6.5" r="3" />
+          <path d="M2.5 16.5c.4-3.2 2.5-5 5.5-5s5.1 1.8 5.5 5M13 3.9a3 3 0 0 1 0 5.2M15.2 12c1.3.8 2.1 2.3 2.3 4.5" />
+        </svg>
+        {settings.mode === "live"
+          ? "Calling real places"
+          : settings.mode === "test" && !settings.testNumbers
+            ? "Add contacts to call"
+            : `Contacts to call${settings.testNumbers ? ` (${settings.testNumbers})` : ""}`}
       </button>
 
       <dialog
         ref={dialogRef}
         aria-labelledby="debug-title"
-        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl border border-line bg-panel p-4 text-sm text-white backdrop:bg-black/60"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-edge bg-navy p-5 text-sm text-white backdrop:bg-black/60"
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id="debug-title" className="text-base font-semibold">
-            Debug mode
+            Who should we call?
           </h2>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
-            className={BUTTON}
+            className={SECONDARY}
           >
             Done
           </button>
@@ -187,32 +220,32 @@ export default function DebugMode({
             onChange={(e) => turn(e.target.checked)}
           />
           <span>
-            Call my contacts instead of the real places
+            Test mode: call my contacts, not the real places
             <span className="block text-xs text-muted">
               {settings.forced
                 ? "Always on while CALL_TEST_MODE is true in .env.local."
                 : settings.debug
-                  ? "Everything else works the same."
+                  ? "They answer as if they work at each place."
                   : "Off: Find it calls the real places."}
             </span>
           </span>
         </label>
         {settings.mode === "practice" && (
-          <p className="mt-3 rounded-lg border border-line p-2.5 text-xs text-muted">
+          <p className="mt-3 rounded-md bg-panel p-3 text-xs text-muted">
             There is no Sarvam phone number yet, so you answer in this browser.
             Your contacts will ring once a number is connected.
           </p>
         )}
 
-        <h3 className="mt-4 text-xs text-muted">
+        <h3 className="mt-5 border-t border-line pt-4 font-medium">
           Contacts{contacts?.length ? ` · ${picked} will ring` : ""}
         </h3>
         {contacts?.length ? (
-          <ul className="mt-1 flex flex-col gap-1.5">
+          <ul className="mt-1 divide-y divide-line">
             {contacts.map((c) => (
               <li
                 key={c.id}
-                className="flex items-center gap-2 rounded-lg border border-line px-3"
+                className="flex items-center gap-2"
               >
                 <label className="flex min-w-0 flex-1 items-center gap-3 py-2">
                   <input
@@ -258,7 +291,7 @@ export default function DebugMode({
           onChange={loadFile}
         />
         {people ? (
-          <div className="mt-3 rounded-lg border border-line p-2.5">
+          <div className="mt-3 border-t border-line pt-3">
             <input
               className={INPUT}
               type="search"
@@ -269,7 +302,7 @@ export default function DebugMode({
             />
             <ul
               aria-label="Contacts to choose from"
-              className="mt-2 max-h-56 overflow-y-auto"
+              className={`mt-2 max-h-56 overflow-y-auto ${SCROLL}`}
             >
               {matches.slice(0, SHOWN).map((p) => (
                 <li key={p.phone}>
@@ -312,66 +345,97 @@ export default function DebugMode({
               <p className="mt-1 text-muted">Nobody matches that.</p>
             )}
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <button type="button" onClick={closeList} className={BUTTON}>
+              <button type="button" onClick={closeList} className={SECONDARY}>
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={addChosen}
                 disabled={!chosen.length || saving || busy}
-                className={BUTTON}
+                className={PRIMARY}
               >
                 Add selected ({chosen.length})
               </button>
             </div>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            disabled={saving || busy}
-            className={`${BUTTON} mt-3 w-full`}
-          >
-            Choose from a contacts file
-          </button>
-        )}
-
-        <form onSubmit={add} noValidate className="mt-3 grid grid-cols-2 gap-2">
-          <input
-            className={INPUT}
-            aria-label="Contact name"
-            placeholder="Name"
-            value={name}
-            maxLength={40}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <input
-            className={INPUT}
-            aria-label="Phone number"
-            placeholder="Phone number"
-            type="tel"
-            value={phone}
-            maxLength={20}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-          <button
-            type="submit"
-            disabled={saving || busy}
-            className={`${BUTTON} ${canPick ? "" : "col-span-2"}`}
-          >
-            Add contact
-          </button>
-          {canPick && (
-            <button
-              type="button"
-              onClick={pickFromPhone}
-              disabled={saving || busy}
-              className={BUTTON}
+          <>
+            {onPhone && (
+              <button
+                type="button"
+                onClick={pickFromPhone}
+                disabled={saving || busy}
+                className={`${PRIMARY} mt-3 w-full`}
+              >
+                Pick from contacts
+              </button>
+            )}
+            {hint && (
+              <p role="status" className="mt-3 rounded-md bg-panel p-3">
+                Tap <b className="font-semibold">AutoFill Contact</b> above the
+                keyboard, then{" "}
+                <b className="font-semibold">Other Contact</b>, and choose the
+                person. Then tap Add contact.
+              </p>
+            )}
+            <form
+              onSubmit={add}
+              noValidate
+              className="mt-3 grid grid-cols-2 gap-2"
             >
-              Pick from phone
-            </button>
-          )}
-        </form>
+              <input
+                ref={nameRef}
+                className={INPUT}
+                name="name"
+                aria-label="Contact name"
+                placeholder="Name"
+                autoComplete={onPhone ? "name" : "off"}
+                value={name}
+                maxLength={40}
+                onChange={(e) => setName(e.target.value)}
+              />
+              <div className="relative">
+                <span
+                  className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-base text-muted md:text-sm"
+                  aria-hidden
+                >
+                  +91
+                </span>
+                <input
+                  className={`${INPUT} pl-12`}
+                  aria-label="Phone number"
+                  placeholder="10 digits"
+                  type="tel"
+                  name="tel"
+                  autoComplete={onPhone ? "tel" : "off"}
+                  value={phone}
+                  maxLength={20}
+                  onChange={(e) =>
+                    // A pasted +91 is already shown in front of the field.
+                    setPhone(e.target.value.replace(/^\s*(\+|00)91[\s-]*/, ""))
+                  }
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving || busy}
+                className={`${SECONDARY} col-span-2`}
+              >
+                Add contact
+              </button>
+            </form>
+            {!onPhone && (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={saving || busy}
+                className="mt-3 text-muted underline hover:text-white"
+              >
+                Import from Google Contacts (.csv or .vcf file)
+              </button>
+            )}
+          </>
+        )}
         {message && (
           <p role="alert" className="mt-2 text-red-200">
             {message}
