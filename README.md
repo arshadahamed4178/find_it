@@ -30,7 +30,11 @@ the video are simulated and the places on its call list are made up.
 | No answer (phone calls) | Tried once more, a minute later |
 | Unclear | You decide: Yes or No |
 
-The **Calls** tab tracks every call, with its result, transcript and recording.
+**Find it** opens the **Calls** tab, which tracks every call with its result,
+transcript and recording. If there is nobody to call yet, it opens **Contacts**.
+
+It works on phones, tablets and laptops. On a phone, Search has two steps: what
+you lost, then the route and map.
 
 The agent can open in 11 languages: Tamil, English, Hindi, Telugu, Kannada,
 Malayalam, Bengali, Marathi, Gujarati, Punjabi and Odia.

@@ -303,7 +303,7 @@ export default function RouteMap({
   return (
     <div
       ref={boxRef}
-      className="relative aspect-[5/4] w-full overflow-hidden bg-panel md:col-start-2 md:row-span-2 md:row-start-1 md:aspect-auto md:h-full"
+      className="relative h-[55dvh] min-h-72 w-full overflow-hidden bg-panel wide:h-full"
     >
       <div
         data-map

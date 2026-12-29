@@ -281,7 +281,7 @@ export default function GoogleMap(
   return (
     <div
       ref={boxRef}
-      className="relative aspect-[4/5] max-h-[70dvh] w-full overflow-hidden bg-panel md:col-start-2 md:row-span-2 md:row-start-1 md:aspect-auto md:h-full md:max-h-none"
+      className="relative h-[55dvh] min-h-72 w-full overflow-hidden bg-panel wide:h-full"
     >
       <div ref={holderRef} data-google-map className="absolute inset-0" />
       {!map && (
@@ -293,7 +293,7 @@ export default function GoogleMap(
         <button
           type="button"
           onClick={showAll}
-          className="absolute bottom-7 left-2.5 rounded-sm bg-white px-3 py-2 text-sm font-medium text-slate-800 shadow-md hover:bg-slate-100"
+          className="absolute bottom-7 left-2.5 rounded-sm bg-white px-3 py-2.5 text-sm font-medium text-slate-800 wide:py-2 shadow-md hover:bg-slate-100"
         >
           Whole route
         </button>

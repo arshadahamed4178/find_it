@@ -75,7 +75,7 @@ export default function EndField({
 
   return (
     <div
-      className="relative grid grid-cols-[6.5rem_minmax(0,1fr)] items-center"
+      className="relative grid grid-cols-[5.25rem_minmax(0,1fr)] items-center wide:grid-cols-[6.5rem_minmax(0,1fr)]"
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false);
@@ -93,7 +93,7 @@ export default function EndField({
         <input
           suppressHydrationWarning
           id={id}
-          className={`${INPUT} text-ellipsis ${onLocate ? "pr-20" : "pr-11"}`}
+          className={`${INPUT} text-ellipsis ${onLocate ? "pr-24 wide:pr-20" : "pr-12 wide:pr-11"}`}
           value={end.text}
           maxLength={200}
           placeholder={placeholder}
@@ -106,47 +106,47 @@ export default function EndField({
           }}
         />
         <div className="absolute inset-y-0 right-1 flex items-center">
-        {onLocate && (
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label={`Use my location for ${label}`}
-            onClick={onLocate}
-            title="Use my location"
-            className="grid h-8 w-9 place-items-center rounded text-muted hover:text-white"
-          >
-            <svg viewBox="0 0 20 20" className="size-[18px]" aria-hidden>
-              <circle cx="10" cy="10" r="5" {...STROKE} />
-              <path d="M10 2v3M10 15v3M2 10h3M15 10h3" {...STROKE} />
-            </svg>
-          </button>
-        )}
-        {onPick && (
-          <button
-            type="button"
-            disabled={disabled}
-            aria-pressed={picking}
-            aria-label={`Pin ${label.toLowerCase()} on the map`}
-            onClick={onPick}
-            title="Choose on the map"
-            className={`grid h-8 w-9 place-items-center rounded ${picking ? "bg-lavender text-navy" : "text-muted hover:text-white"}`}
-          >
-            <svg viewBox="0 0 20 20" className="size-[18px]" aria-hidden>
-              <path
-                d="M10 18s5.5-5.2 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 12.8 10 18 10 18Z"
-                {...STROKE}
-              />
-              <circle cx="10" cy="8.5" r="1.8" {...STROKE} />
-            </svg>
-          </button>
-        )}
+          {onLocate && (
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label={`Use my location for ${label}`}
+              onClick={onLocate}
+              title="Use my location"
+              className="grid size-11 place-items-center rounded wide:h-8 wide:w-9 text-muted hover:text-white"
+            >
+              <svg viewBox="0 0 20 20" className="size-[18px]" aria-hidden>
+                <circle cx="10" cy="10" r="5" {...STROKE} />
+                <path d="M10 2v3M10 15v3M2 10h3M15 10h3" {...STROKE} />
+              </svg>
+            </button>
+          )}
+          {onPick && (
+            <button
+              type="button"
+              disabled={disabled}
+              aria-pressed={picking}
+              aria-label={`Pin ${label.toLowerCase()} on the map`}
+              onClick={onPick}
+              title="Choose on the map"
+              className={`grid size-11 place-items-center rounded wide:h-8 wide:w-9 ${picking ? "bg-lavender text-navy" : "text-muted hover:text-white"}`}
+            >
+              <svg viewBox="0 0 20 20" className="size-[18px]" aria-hidden>
+                <path
+                  d="M10 18s5.5-5.2 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 12.8 10 18 10 18Z"
+                  {...STROKE}
+                />
+                <circle cx="10" cy="8.5" r="1.8" {...STROKE} />
+              </svg>
+            </button>
+          )}
         </div>
       </div>
       {open && (places.length > 0 || problem) && (
         // Keep focus in the field while a suggestion is being clicked.
         <div
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute top-full right-0 left-0 z-10 mt-1 overflow-hidden rounded-md border border-edge bg-panel shadow-lg md:left-[6.5rem]"
+          className="absolute top-full right-0 left-0 z-10 mt-1 overflow-hidden rounded-md border border-edge bg-panel shadow-lg wide:left-[6.5rem]"
         >
           {places.length > 0 ? (
             <ul>

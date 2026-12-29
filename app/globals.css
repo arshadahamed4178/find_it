@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Side-by-side layout: needs width and height, so a phone turned sideways
+   keeps the phone layout. isPhone() in find-it.tsx uses the same limits. */
+@custom-variant wide (@media (width >= 48rem) and (height >= 32rem));
+
 @theme inline {
   --color-navy: #0f1428;
   --color-panel: #171d36;

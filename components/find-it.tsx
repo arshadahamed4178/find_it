@@ -63,7 +63,13 @@ const LOOK: Record<Status, string> = {
 };
 const DIM: Status[] = ["noanswer", "retrying", "nophone", "skipped"];
 
-const ROW = "grid grid-cols-[6.5rem_minmax(0,1fr)] items-center";
+/** On a phone the label sits above its field. */
+const ROW =
+  "grid gap-1.5 wide:grid-cols-[6.5rem_minmax(0,1fr)] wide:items-center wide:gap-0";
+
+/** Phones show Search in two steps; wider screens show it all at once. */
+const isPhone = () =>
+  !matchMedia("(min-width: 48rem) and (min-height: 32rem)").matches;
 
 /** A place the user added by hand, from the search box or the map. */
 type Added = Place & { visited: boolean };
@@ -97,6 +103,9 @@ export default function FindIt() {
   const [error, setError] = useState("");
 
   const [tab, setTab] = useState<"search" | "calls" | "contacts">("search");
+  const [step, setStep] = useState<1 | 2>(1); // only matters on a phone
+  const [needContacts, setNeedContacts] = useState(false); // sent there by Find it
+  const mapRef = useRef<HTMLDivElement | null>(null);
   const calls = useCalls();
   const callCount = calls.length;
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -119,15 +128,11 @@ export default function FindIt() {
       );
   const busy = running || activeIndex !== -1;
   const fresh =
-    !running &&
-    stops.length > 0 &&
-    stops.every((s) => s.status === "waiting");
+    !running && stops.length > 0 && stops.every((s) => s.status === "waiting");
   const noMatch =
     !running &&
     stops.length > 0 &&
-    stops.every((s) =>
-      ["notfound", "noanswer", "nophone"].includes(s.status),
-    );
+    stops.every((s) => ["notfound", "noanswer", "nophone"].includes(s.status));
   const finished = !busy && stops.length > 0 && !fresh;
 
   useEffect(() => {
@@ -137,6 +142,12 @@ export default function FindIt() {
         block: "nearest",
       });
   }, [busy, activeIndex, lines.length]);
+
+  // On a phone the map is below the form, so bring it up when it is needed.
+  useEffect(() => {
+    if ((picking || routeCount) && isPhone())
+      mapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [picking, routeCount]);
 
   useEffect(
     () => () => {
@@ -307,6 +318,12 @@ export default function FindIt() {
       setError("Enter the item you lost.");
       return;
     }
+    if (step === 1 && isPhone()) {
+      setError("");
+      setStep(2);
+      window.scrollTo(0, 0);
+      return;
+    }
     if (!isSet(from) || !isSet(to)) {
       setError(
         "Choose From and To from the suggestions, or drop a pin on the map.",
@@ -323,31 +340,54 @@ export default function FindIt() {
     );
   }
 
-  function begin() {
+  function openTab(name: typeof tab) {
+    setTab(name);
+    window.scrollTo(0, 0);
+  }
+
+  /** Starts the calls and shows them, or asks for contacts to call first. */
+  async function begin() {
     if (!item.trim()) {
       setError("Enter the item you lost.");
+      setStep(1);
       return;
     }
     if (!settings) {
       setError("Could not read the calling settings. Refresh the page.");
       return;
     }
-    if (settings.problem) {
-      setError(settings.problem);
+    let now = settings;
+    if (now.mode === "test" && !now.testNumbers) {
+      // The file may have been edited by hand since the page opened.
+      now = await post("/api/call/mode", { debug: now.debug }).catch(() => now);
+      setSettings(now);
+    }
+    if (now.mode === "test" && !now.testNumbers) {
+      setError("");
+      setNeedContacts(true);
+      openTab("contacts");
+      return;
+    }
+    if (now.problem) {
+      setError(now.problem);
       return;
     }
     if (
       phoning &&
-      calls.some((c) => c.attemptId && ["calling", "checking"].includes(c.status))
+      calls.some(
+        (c) => c.attemptId && ["calling", "checking"].includes(c.status),
+      )
     ) {
       setError("Earlier phone calls are still finishing. Try again shortly.");
       return;
     }
-    if (settings.mode === "live" && !confirming) {
+    if (now.mode === "live" && !confirming) {
       setConfirming(true);
       return;
     }
     setConfirming(false);
+    setNeedContacts(false);
+    openTab("calls");
     // Places you visited are asked first; route order is kept otherwise.
     const order = [...stops].sort(
       (a, b) => Number(b.visited) - Number(a.visited),
@@ -355,7 +395,7 @@ export default function FindIt() {
     queueRef.current = order;
     recordRef.current.search = crypto.randomUUID();
     setStops(order.map((s) => ({ ...s, status: "waiting" })));
-    if (phoning) ring(settings, order);
+    if (phoning) ring(now, order);
     else ask(0);
   }
 
@@ -523,13 +563,13 @@ export default function FindIt() {
   const locked = busy || searching;
 
   return (
-    <div className="flex min-h-dvh flex-col md:h-dvh md:min-h-[640px]">
+    <div className="flex min-h-dvh flex-col wide:h-dvh wide:min-h-[640px]">
       <header className="flex flex-wrap items-center justify-between gap-x-8 border-b border-line px-4 pt-3 sm:h-14 sm:flex-nowrap sm:pt-0">
         <h1 className="text-lg font-semibold">Find It</h1>
         <div
           role="tablist"
           aria-label="Views"
-          className="order-last flex w-full gap-6 text-sm font-medium sm:order-none sm:mr-auto sm:h-full sm:w-auto"
+          className="order-last flex w-full text-base sm:gap-6 sm:text-sm font-medium sm:order-none sm:mr-auto sm:h-full sm:w-auto"
         >
           {(
             [
@@ -545,8 +585,11 @@ export default function FindIt() {
               id={`tab-${name}`}
               aria-selected={tab === name}
               aria-controls={`panel-${name}`}
-              onClick={() => setTab(name)}
-              className={`-mb-px flex h-11 items-center gap-2 border-b-2 sm:h-14 ${tab === name ? "border-lavender text-white" : "border-transparent text-muted hover:text-white"}`}
+              onClick={() => {
+                setNeedContacts(false);
+                openTab(name);
+              }}
+              className={`-mb-px flex h-12 flex-1 items-center justify-center gap-2 border-b-2 sm:h-14 sm:flex-none ${tab === name ? "border-lavender text-white" : "border-transparent text-muted hover:text-white"}`}
             >
               {label}
               {name === "calls" && callCount > 0 && (
@@ -574,147 +617,180 @@ export default function FindIt() {
         role="tabpanel"
         id="panel-search"
         aria-labelledby="tab-search"
-        className={`${tab === "search" ? "grid" : "hidden"} min-h-0 flex-1 grid-cols-1 md:grid-cols-[340px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]`}
+        className={`${tab === "search" ? "grid" : "hidden"} min-h-0 flex-1 grid-cols-1 wide:grid-cols-[340px_minmax(0,1fr)] wide:grid-rows-[auto_minmax(0,1fr)] wide:lg:grid-cols-[400px_minmax(0,1fr)]`}
       >
         <form
           suppressHydrationWarning
           onSubmit={findPlaces}
           noValidate
-          className="flex flex-col gap-1.5 border-b border-line p-4 text-[13px] text-muted"
+          className="mx-auto flex w-full max-w-2xl flex-col gap-1.5 p-4 pb-6 text-sm text-muted wide:max-w-none wide:border-b wide:border-line wide:pb-4 wide:text-[13px]"
         >
-          <label className={ROW}>
-            Lost item(s)
-            <input
-              suppressHydrationWarning
-              className={INPUT}
-              value={item}
-              maxLength={80}
-              disabled={locked}
-              onChange={(e) => setItem(e.target.value)}
-            />
-          </label>
-          <label className={ROW}>
-            Description
-            <input
-              suppressHydrationWarning
-              className={INPUT}
-              value={description}
-              maxLength={200}
-              placeholder="Leather, card inside"
-              disabled={locked}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-          <label className={ROW}>
-            Additional notes
-            <input
-              suppressHydrationWarning
-              className={INPUT}
-              value={notes}
-              maxLength={200}
-              placeholder="Lost around 5 PM, near the billing counter"
-              disabled={locked}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </label>
-          <label className={`${ROW} mb-2`}>
-            Speak in
-            <select
-              suppressHydrationWarning
-              className={`${INPUT} cursor-pointer px-2`}
-              value={language}
-              disabled={locked}
-              onChange={(e) => setLanguage(e.target.value as Language)}
-            >
-              {Object.entries(LANGUAGES).map(([name, own]) => (
-                <option key={name} value={name}>
-                  {own ? `${name} · ${own}` : name}
-                </option>
-              ))}
-            </select>
-          </label>
-          {(["from", "to"] as const).map((which) => (
-            <EndField
-              key={which}
-              label={which === "from" ? "From" : "To"}
-              end={which === "from" ? from : to}
-              disabled={locked}
-              picking={picking === which}
-              near={me}
-              onChange={(end) => changeEnd(which, end)}
-              onLocate={() => fillMyLocation(which)}
-              onPick={() => setPicking(picking === which ? null : which)}
-            />
-          ))}
-          {LISTS.map(({ kind, label, hint }) => {
-            const own = added.filter((p) => p.visited === (kind === "visited"));
-            return (
-              <Fragment key={kind}>
-                <EndField
-                  label={label}
-                  end={{ text: draft[kind] }}
-                  near={me}
-                  disabled={locked}
-                  placeholder={hint}
-                  picking={picking === kind}
-                  onChange={({ text, placeId }) => {
-                    setDraft((prev) => ({ ...prev, [kind]: text }));
-                    if (placeId) addById(kind, placeId);
-                  }}
-                  onPick={() => setPicking(picking === kind ? null : kind)}
-                />
-                {own.length > 0 && (
-                  <ul
-                    aria-label={label}
-                    className="flex max-h-16 flex-wrap gap-1.5 overflow-y-auto pl-[6.5rem]"
-                  >
-                    {own.map((p) => (
-                      <li
-                        key={p.id}
-                        className="flex max-w-full items-center rounded bg-line pl-2 text-white"
-                      >
-                        <span className="truncate">{p.name}</span>
-                        <button
-                          type="button"
-                          aria-label={`Remove ${p.name}`}
-                          disabled={locked}
-                          onClick={() =>
-                            changeAdded(added.filter((a) => a.id !== p.id))
-                          }
-                          className="grid size-7 shrink-0 place-items-center text-base text-muted hover:text-white"
-                        >
-                          ×
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Fragment>
-            );
-          })}
-          <label className="mt-1 flex items-center gap-3">
-            <span className="shrink-0">Places to find along the route</span>
-            <input
-              suppressHydrationWarning
-              type="range"
-              min={0}
-              max={MAX_ALONG}
-              value={along}
-              disabled={locked}
-              onChange={(e) => changeAlong(Number(e.target.value))}
-              className="h-6 min-w-0 flex-1 cursor-pointer accent-lavender"
-            />
-            <output className="w-5 text-right text-sm font-medium text-white tabular-nums">
-              {along}
-            </output>
-          </label>
-          <button
-            type="submit"
-            disabled={locked}
-            className={`mt-1 ${stops.length ? SECONDARY : PRIMARY}`}
+          <div className="mb-3 flex items-center justify-between gap-3 wide:hidden">
+            <h2 className="text-lg font-semibold text-white">
+              {step === 1 ? "What did you lose?" : "Where did you go?"}
+            </h2>
+            {step === 1 ? (
+              <span className="shrink-0">Step 1 of 2</span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setPicking(null);
+                  setError("");
+                  setStep(1);
+                }}
+                className="-my-3 shrink-0 py-3 text-white underline"
+              >
+                Edit item
+              </button>
+            )}
+          </div>
+          <div
+            className={`${step === 1 ? "flex" : "hidden"} flex-col gap-5 wide:contents`}
           >
-            {searching ? "Searching..." : "Find places on my route"}
-          </button>
+            <label className={ROW}>
+              Lost item(s)
+              <input
+                suppressHydrationWarning
+                className={INPUT}
+                value={item}
+                maxLength={80}
+                disabled={locked}
+                onChange={(e) => setItem(e.target.value)}
+              />
+            </label>
+            <label className={ROW}>
+              Description
+              <input
+                suppressHydrationWarning
+                className={INPUT}
+                value={description}
+                maxLength={200}
+                placeholder="Leather, card inside"
+                disabled={locked}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+            <label className={ROW}>
+              Additional notes
+              <input
+                suppressHydrationWarning
+                className={INPUT}
+                value={notes}
+                maxLength={200}
+                placeholder="Around 5 PM, near billing"
+                disabled={locked}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </label>
+            <label className={`${ROW} wide:mb-2`}>
+              Speak in
+              <select
+                suppressHydrationWarning
+                className={`${INPUT} cursor-pointer px-2`}
+                value={language}
+                disabled={locked}
+                onChange={(e) => setLanguage(e.target.value as Language)}
+              >
+                {Object.entries(LANGUAGES).map(([name, own]) => (
+                  <option key={name} value={name}>
+                    {own ? `${name} · ${own}` : name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className={`${PRIMARY} mt-2 wide:hidden`}>
+              Next: route and map
+            </button>
+          </div>
+          <div
+            className={`${step === 2 ? "flex" : "hidden"} flex-col gap-3 wide:contents`}
+          >
+            {(["from", "to"] as const).map((which) => (
+              <EndField
+                key={which}
+                label={which === "from" ? "From" : "To"}
+                end={which === "from" ? from : to}
+                disabled={locked}
+                picking={picking === which}
+                near={me}
+                onChange={(end) => changeEnd(which, end)}
+                onLocate={() => fillMyLocation(which)}
+                onPick={() => setPicking(picking === which ? null : which)}
+              />
+            ))}
+            {LISTS.map(({ kind, label, hint }) => {
+              const own = added.filter(
+                (p) => p.visited === (kind === "visited"),
+              );
+              return (
+                <Fragment key={kind}>
+                  <EndField
+                    label={label}
+                    end={{ text: draft[kind] }}
+                    near={me}
+                    disabled={locked}
+                    placeholder={hint}
+                    picking={picking === kind}
+                    onChange={({ text, placeId }) => {
+                      setDraft((prev) => ({ ...prev, [kind]: text }));
+                      if (placeId) addById(kind, placeId);
+                    }}
+                    onPick={() => setPicking(picking === kind ? null : kind)}
+                  />
+                  {own.length > 0 && (
+                    <ul
+                      aria-label={label}
+                      className="flex max-h-28 flex-wrap wide:max-h-16 gap-1.5 overflow-y-auto pl-[5.25rem] wide:pl-[6.5rem]"
+                    >
+                      {own.map((p) => (
+                        <li
+                          key={p.id}
+                          className="flex max-w-full items-center rounded bg-line pl-2 text-white"
+                        >
+                          <span className="truncate">{p.name}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${p.name}`}
+                            disabled={locked}
+                            onClick={() =>
+                              changeAdded(added.filter((a) => a.id !== p.id))
+                            }
+                            className="grid size-10 shrink-0 place-items-center text-base wide:size-7 text-muted hover:text-white"
+                          >
+                            ×
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Fragment>
+              );
+            })}
+            <label className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 wide:flex">
+              <span className="shrink-0">Places to find along the route</span>
+              <input
+                suppressHydrationWarning
+                type="range"
+                min={0}
+                max={MAX_ALONG}
+                value={along}
+                disabled={locked}
+                onChange={(e) => changeAlong(Number(e.target.value))}
+                className="order-last col-span-2 h-10 min-w-0 flex-1 cursor-pointer accent-lavender wide:order-none wide:h-6"
+              />
+              <output className="w-6 text-right text-base font-medium wide:w-5 wide:text-sm text-white tabular-nums">
+                {along}
+              </output>
+            </label>
+            <button
+              type="submit"
+              disabled={locked}
+              className={`mt-1 ${stops.length ? SECONDARY : PRIMARY}`}
+            >
+              {searching ? "Searching..." : "Find places on my route"}
+            </button>
+          </div>
           {error && (
             <p
               role="alert"
@@ -725,22 +801,27 @@ export default function FindIt() {
           )}
         </form>
 
-        <GoogleMap
-          me={me}
-          routeCount={routeCount}
-          route={route}
-          stops={stops}
-          from={from}
-          to={to}
-          picking={locked ? null : picking}
-          onPin={dropPin}
-          bends={bends}
-          onBend={locked ? null : (next) => plan(added, next, false)}
-        />
+        <div
+          ref={mapRef}
+          className={`${step === 2 ? "grid" : "hidden"} wide:col-start-2 wide:row-span-2 wide:row-start-1 wide:grid wide:min-h-0`}
+        >
+          <GoogleMap
+            me={me}
+            routeCount={routeCount}
+            route={route}
+            stops={stops}
+            from={from}
+            to={to}
+            picking={locked ? null : picking}
+            onPin={dropPin}
+            bends={bends}
+            onBend={locked ? null : (next) => plan(added, next, false)}
+          />
+        </div>
 
         <section
           aria-label="Results"
-          className={`flex flex-col md:min-h-0 md:overflow-y-auto ${SCROLL}`}
+          className={`${step === 2 ? "flex" : "hidden"} flex-col wide:flex wide:min-h-0 wide:overflow-y-auto ${SCROLL}`}
         >
           {stops.length === 0 ? (
             <p className="p-4 text-sm text-muted">
@@ -764,7 +845,7 @@ export default function FindIt() {
                   <li
                     key={stop.id}
                     ref={i === activeIndex ? activeRef : undefined}
-                    className={`scroll-my-4 px-4 py-2 ${stop.status === "match" ? "bg-mint text-navy" : i === activeIndex ? "bg-panel" : ""}`}
+                    className={`scroll-my-4 px-4 py-3.5 wide:py-2 ${stop.status === "match" ? "bg-mint text-navy" : i === activeIndex ? "bg-panel" : ""}`}
                   >
                     <div className="flex items-start gap-3">
                       <span
@@ -774,29 +855,32 @@ export default function FindIt() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <h2
-                          className={`text-sm font-medium break-words ${DIM.includes(stop.status) ? "text-muted" : ""}`}
+                          className={`text-base font-medium break-words wide:text-sm ${DIM.includes(stop.status) ? "text-muted" : ""}`}
                         >
                           {stop.name}
                         </h2>
                         {stop.status === "match" && stop.whereFound && (
                           <p className="mt-1 text-sm break-words">
-                            <span className="font-semibold">Where:</span> {stop.whereFound}
+                            <span className="font-semibold">Where:</span>{" "}
+                            {stop.whereFound}
                           </p>
                         )}
                         {stop.status === "match" && stop.whoHasIt && (
                           <p className="mt-1 text-sm break-words">
-                            <span className="font-semibold">With:</span> {stop.whoHasIt}
+                            <span className="font-semibold">With:</span>{" "}
+                            {stop.whoHasIt}
                           </p>
                         )}
                         {["match", "notfound"].includes(stop.status) &&
                           stop.notes && (
                             <p className="mt-1 text-sm break-words">
-                              <span className="font-semibold">Notes:</span> {stop.notes}
+                              <span className="font-semibold">Notes:</span>{" "}
+                              {stop.notes}
                             </p>
                           )}
                         {(stop.phone || stop.address) && (
                           <p
-                            className={`truncate text-xs ${stop.status === "match" ? "" : "text-muted"}`}
+                            className={`mt-0.5 line-clamp-2 text-sm wide:mt-0 wide:line-clamp-1 wide:text-xs ${stop.status === "match" ? "" : "text-muted"}`}
                           >
                             {[stop.phone, stop.address]
                               .filter(Boolean)
@@ -804,12 +888,12 @@ export default function FindIt() {
                           </p>
                         )}
                       </div>
-                      <div className="max-w-[40%] shrink-0 text-right text-xs">
+                      <div className="max-w-[40%] shrink-0 text-right text-sm wide:text-xs">
                         {fresh ? (
-                          <label className="flex cursor-pointer items-center gap-2 py-1 text-muted">
+                          <label className="flex -my-2 cursor-pointer items-center gap-2 py-3 text-muted wide:my-0 wide:py-1">
                             <input
                               type="checkbox"
-                              className="size-4 accent-lavender"
+                              className="size-5 accent-lavender wide:size-4"
                               checked={stop.visited}
                               onChange={(e) => {
                                 const visited = e.target.checked;
@@ -867,11 +951,7 @@ export default function FindIt() {
                                 yes,
                               )
                             }
-                            className={
-                              yes
-                                ? PRIMARY
-                                : SECONDARY
-                            }
+                            className={yes ? PRIMARY : SECONDARY}
                           >
                             {yes ? "Yes" : "No"}
                           </button>
@@ -956,8 +1036,8 @@ export default function FindIt() {
                   No luck at any of these places.
                 </p>
               )}
-              <div className="sticky bottom-0 mt-auto flex items-center justify-between gap-3 border-t border-line bg-navy px-4 py-3">
-                <p className="text-xs text-muted">
+              <div className="sticky bottom-0 mt-auto flex flex-col gap-2 wide:flex-row wide:items-center wide:justify-between wide:gap-3 border-t border-line bg-navy px-4 py-3">
+                <p className="text-center text-sm text-muted wide:text-left wide:text-xs">
                   {settings &&
                     (settings.mode === "live" ? (
                       <span className="text-orange-300">
@@ -1002,6 +1082,14 @@ export default function FindIt() {
           aria-labelledby="tab-calls"
           className="flex min-h-0 flex-1 flex-col"
         >
+          {error && (
+            <p
+              role="alert"
+              className="bg-red-950 px-4 py-2 text-sm break-words text-red-100"
+            >
+              {error}
+            </p>
+          )}
           <CallDashboard
             waiting={busy ? stops.filter((s) => s.status === "waiting") : []}
             onEnd={() => callRef.current?.hangUp()}
@@ -1023,6 +1111,8 @@ export default function FindIt() {
         >
           <Contacts
             settings={settings}
+            places={needContacts ? stops.length : 0}
+            onStart={begin}
             busy={busy}
             onSettings={(next) => {
               setSettings(next);

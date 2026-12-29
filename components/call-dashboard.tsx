@@ -40,14 +40,24 @@ export default function CallDashboard({
   const calls = useCalls();
   const [chosen, setChosen] = useState("");
   const [clearing, setClearing] = useState(false);
-  const detailRef = useRef<HTMLElement>(null);
   // Follow the newest call until the user picks one.
-  const call = calls.find((c) => c.id === chosen) ?? calls[0];
+  const picked = calls.find((c) => c.id === chosen);
+  const call = picked ?? calls[0];
   const count = (status: CallRecord["status"]) =>
     calls.filter((c) => c.status === status).length;
   const searches = [...new Set(calls.map((c) => c.search))].map((search) =>
     calls.filter((c) => c.search === search),
   );
+
+  /** Phones show the list or one call, so go back to where the list was. */
+  function backToList() {
+    setChosen("");
+    requestAnimationFrame(() =>
+      document
+        .getElementById(`call-${call.id}`)
+        ?.scrollIntoView({ block: "center" }),
+    );
+  }
 
   if (!call)
     return (
@@ -59,7 +69,9 @@ export default function CallDashboard({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <dl className="flex flex-wrap gap-x-8 gap-y-1 border-b border-line px-4 py-3 text-sm">
+      <dl
+        className={`${picked ? "hidden" : "grid"} grid-cols-4 gap-2 border-b border-line px-4 py-3 wide:flex wide:gap-x-8`}
+      >
         {[
           ["Calls", calls.length],
           ["Found", count("match")],
@@ -68,27 +80,29 @@ export default function CallDashboard({
         ].map(([name, value]) => (
           <div
             key={name}
-            className="flex items-baseline gap-2"
+            className="flex flex-col-reverse wide:flex-row wide:items-baseline wide:gap-2"
           >
-            <dt className="text-muted">{name}</dt>
-            <dd className="font-semibold tabular-nums">{value}</dd>
+            <dt className="text-xs text-muted wide:text-sm">{name}</dt>
+            <dd className="text-lg font-semibold whitespace-nowrap tabular-nums wide:text-sm">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
 
-      <div className="grid min-h-0 flex-1 md:grid-cols-[340px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 wide:grid-cols-[340px_minmax(0,1fr)] wide:lg:grid-cols-[400px_minmax(0,1fr)]">
         <section
           aria-label="All calls"
-          className={`flex flex-col border-b border-line md:min-h-0 md:overflow-y-auto md:border-r md:border-b-0 ${SCROLL}`}
+          className={`${picked ? "hidden" : "flex"} flex-col border-line wide:flex wide:min-h-0 wide:overflow-y-auto wide:border-r ${SCROLL}`}
         >
           {searches.map((group, n) => {
             const match = group.find((c) => c.status === "match");
             return (
               <div key={group[0].search}>
-                <h2 className="px-4 pt-3 text-sm font-semibold break-words">
+                <h2 className="px-4 pt-4 text-base font-semibold wide:pt-3 wide:text-sm break-words">
                   {group[0].item}
                 </h2>
-                <p className="px-4 pb-2 text-xs break-words text-muted">
+                <p className="px-4 pb-3 text-sm break-words wide:pb-2 wide:text-xs text-muted">
                   {time(group[group.length - 1].startedAt)} ·{" "}
                   {match
                     ? `Found at ${match.place}`
@@ -96,24 +110,21 @@ export default function CallDashboard({
                 </p>
                 <ul className="divide-y divide-line border-y border-line">
                   {group.map((c) => (
-                    <li key={c.id}>
+                    <li key={c.id} id={`call-${c.id}`}>
                       <button
                         type="button"
                         aria-current={c.id === call.id}
                         onClick={() => {
                           setChosen(c.id);
-                          detailRef.current?.scrollIntoView({
-                            behavior: "smooth",
-                            block: "nearest",
-                          });
+                          window.scrollTo(0, 0);
                         }}
-                        className={`flex w-full items-center justify-between gap-3 px-4 py-2 text-left ${c.id === call.id ? "bg-line" : "hover:bg-panel"}`}
+                        className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left wide:py-2 ${c.id === call.id ? "wide:bg-line" : "hover:bg-panel"}`}
                       >
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">
+                          <span className="block truncate text-base font-medium wide:text-sm">
                             {c.place}
                           </span>
-                          <span className="block truncate text-xs text-muted">
+                          <span className="mt-0.5 block truncate text-sm text-muted wide:mt-0 wide:text-xs">
                             {time(c.startedAt)}
                             {c.endedAt ? ` · ${length(seconds(c))}` : ""} ·{" "}
                             {c.visited ? "visited" : "passed by"}
@@ -127,10 +138,12 @@ export default function CallDashboard({
                     waiting.map((stop) => (
                       <li
                         key={stop.id}
-                        className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-muted"
+                        className="flex items-center justify-between gap-3 px-4 py-3.5 text-base text-muted wide:py-2 wide:text-sm"
                       >
                         <span className="truncate">{stop.name}</span>
-                        <span className="shrink-0 text-xs">Up next</span>
+                        <span className="shrink-0 text-sm wide:text-xs">
+                          Up next
+                        </span>
                       </li>
                     ))}
                 </ul>
@@ -144,17 +157,23 @@ export default function CallDashboard({
               setClearing(!clearing);
             }}
             onBlur={() => setClearing(false)}
-            className="self-start px-4 py-3 text-xs text-muted underline hover:text-white"
+            className="self-start px-4 py-3.5 text-sm text-muted wide:py-3 wide:text-xs underline hover:text-white"
           >
             {clearing ? "Click again to delete all calls" : "Clear history"}
           </button>
         </section>
 
         <section
-          ref={detailRef}
           aria-label="Call details"
-          className="flex flex-col gap-4 p-4 md:min-h-0 md:px-6"
+          className={`${picked ? "flex" : "hidden"} flex-col gap-5 p-4 wide:flex wide:min-h-0 wide:gap-4 wide:px-6`}
         >
+          <button
+            type="button"
+            onClick={backToList}
+            className="-my-3 self-start py-3 text-sm text-muted underline wide:hidden"
+          >
+            All calls
+          </button>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h2 className="text-lg font-semibold break-words">
@@ -170,7 +189,7 @@ export default function CallDashboard({
           <Outcome call={call} />
 
           {isOpen(call) && (
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2 wide:flex">
               {call.status === "calling" && !call.attemptId && (
                 <button type="button" onClick={onEnd} className={SECONDARY}>
                   End call
@@ -200,7 +219,10 @@ export default function CallDashboard({
           {call.interactionId && call.status !== "calling" && (
             <>
               <h3 className="text-xs font-medium text-muted">Recording</h3>
-              <Recording key={call.interactionId} interactionId={call.interactionId} />
+              <Recording
+                key={call.interactionId}
+                interactionId={call.interactionId}
+              />
             </>
           )}
 
@@ -216,7 +238,7 @@ function Badge({ status }: { status: CallRecord["status"] }) {
   const { text, look } = RESULT[status];
   return (
     <span
-      className={`flex shrink-0 items-center gap-1.5 text-xs font-medium ${look}`}
+      className={`flex shrink-0 items-center gap-1.5 text-sm font-medium wide:text-xs ${look}`}
     >
       <span
         className={`size-2 rounded-full bg-current ${status === "calling" ? "animate-pulse" : ""}`}
@@ -273,14 +295,16 @@ function Transcript({ call }: { call: CallRecord }) {
   return (
     <ol
       ref={boxRef}
-      className={`flex max-h-[60dvh] flex-col gap-3 overflow-y-auto md:max-h-none md:min-h-0 md:flex-1 ${SCROLL}`}
+      className={`flex max-h-[60dvh] flex-col gap-3 overflow-y-auto wide:max-h-none wide:min-h-0 wide:flex-1 ${SCROLL}`}
     >
       {call.lines.map((line, n) => (
         <li
           key={n}
           className="grid max-w-3xl grid-cols-[3.5rem_minmax(0,1fr)] text-sm break-words"
         >
-          <span className={line.role === "agent" ? "text-muted" : "font-medium"}>
+          <span
+            className={line.role === "agent" ? "text-muted" : "font-medium"}
+          >
             {line.role === "agent" ? "Agent" : "Place"}
           </span>
           <span>{line.text}</span>
