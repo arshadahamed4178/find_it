@@ -1,0 +1,994 @@
+"use client";
+
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
+import CallDashboard from "@/components/call-dashboard";
+import EndField from "@/components/end-field";
+import GoogleMap from "@/components/google-map";
+import {
+  joinLine,
+  LANGUAGES,
+  post,
+  startCall,
+  type Call,
+  type Language,
+  type Line,
+} from "@/lib/agent";
+import { addCall, isOpen, updateCall, useCalls } from "@/lib/calls";
+import type { Point } from "@/lib/geo";
+import { locate } from "@/lib/location";
+import { resumeCalls, startPhoneSearch } from "@/lib/phone-search";
+import {
+  isSet,
+  MAX_ALONG,
+  type CallMode,
+  type End,
+  type Found,
+  type Picking,
+  type Place,
+  type Route,
+  type Status,
+  type Stop,
+} from "@/lib/stops";
+
+const STATUS_TEXT: Record<Status, string> = {
+  waiting: "Waiting",
+  calling: "Asking...",
+  checking: "Checking result...",
+  reply: "Did they find it?",
+  failed: "Call failed",
+  notfound: "Not found",
+  match: "✓ Match! Found here",
+  skipped: "Call skipped",
+  noanswer: "No answer",
+  retrying: "No answer, retrying",
+  nophone: "No phone number",
+};
+
+const CARD: Record<Status, string> = {
+  waiting: "border-line bg-panel",
+  calling: "border-route bg-panel",
+  checking: "border-route bg-panel",
+  reply: "border-route bg-panel",
+  failed: "border-red-400 bg-panel",
+  notfound: "border-red-500/70 bg-panel",
+  noanswer: "border-line bg-panel text-muted",
+  retrying: "border-line bg-panel text-muted",
+  nophone: "border-line bg-panel text-muted/70",
+  match: "border-mint bg-mint text-navy",
+  skipped: "border-line bg-panel text-muted/70",
+};
+
+const INPUT =
+  "mt-0.5 h-10 w-full min-w-0 rounded-lg border border-line bg-navy px-2.5 text-base md:h-9 md:text-sm text-white placeholder:text-muted/60";
+const PRIMARY =
+  "h-10 rounded-lg bg-lavender px-4 text-sm font-semibold md:h-9 text-navy hover:bg-[#cabfff]";
+const SECONDARY =
+  "h-10 rounded-lg border border-line px-4 text-sm font-medium md:h-9 hover:border-lavender";
+
+type Settings = {
+  mode: CallMode;
+  problem: string | null;
+  lines: number;
+  testNumbers: number;
+};
+
+/** A place the user added by hand, from the search box or the map. */
+type Added = Place & { visited: boolean };
+
+const LISTS = [
+  { kind: "visited", label: "Visited", hint: "Add a place you visited" },
+  { kind: "passed", label: "Passed by", hint: "Add a place you passed" },
+] as const;
+type Kind = (typeof LISTS)[number]["kind"];
+
+export default function FindIt() {
+  const [item, setItem] = useState("black wallet");
+  const [description, setDescription] = useState("");
+  const [notes, setNotes] = useState("");
+  const [language, setLanguage] = useState<Language>("Tamil");
+  const [from, setFrom] = useState<End>({ text: "" });
+  const [to, setTo] = useState<End>({ text: "" });
+  const [me, setMe] = useState<Point | null>(null); // from the device's GPS
+  const [picking, setPicking] = useState<Picking | null>(null);
+  const [routeCount, setRouteCount] = useState(0); // new route = fresh map view
+  const [route, setRoute] = useState<Route | null>(null);
+  const [found, setFound] = useState<Found[]>([]); // everything on the route
+  const [along, setAlong] = useState(4); // how many of those to ask
+  const [bends, setBends] = useState<Point[]>([]); // where the route was dragged
+  const [added, setAdded] = useState<Added[]>([]);
+  const [draft, setDraft] = useState({ visited: "", passed: "" });
+  const [stops, setStops] = useState<Stop[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [reason, setReason] = useState(""); // why the user must decide
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState("");
+
+  const [tab, setTab] = useState<"search" | "calls">("search");
+  const calls = useCalls();
+  const callCount = calls.length;
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [running, setRunning] = useState(false); // a phone search is going
+  const [confirming, setConfirming] = useState(false);
+  const phoneRef = useRef<{ stop: () => void } | null>(null);
+  const phoning = settings !== null && settings.mode !== "practice";
+
+  const callRef = useRef<Call | null>(null);
+  const queueRef = useRef<Stop[]>([]); // the shops in calling order
+  const recordRef = useRef({ search: "", call: "" }); // for the Calls tab
+  const runRef = useRef(0); // goes up when a call is replaced or cancelled
+  const activeRef = useRef<HTMLLIElement | null>(null);
+
+  // In the browser only one call runs at a time; by phone there are several.
+  const activeIndex = phoning
+    ? -1
+    : stops.findIndex((s) =>
+        ["calling", "checking", "reply", "failed"].includes(s.status),
+      );
+  const busy = running || activeIndex !== -1;
+  const fresh =
+    !running &&
+    stops.length > 0 &&
+    stops.every((s) => s.status === "waiting");
+  const noMatch =
+    !running &&
+    stops.length > 0 &&
+    stops.every((s) =>
+      ["notfound", "noanswer", "nophone"].includes(s.status),
+    );
+  const finished = !busy && stops.length > 0 && !fresh;
+
+  useEffect(() => {
+    if (busy)
+      activeRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+      });
+  }, [busy, activeIndex, lines.length]);
+
+  useEffect(
+    () => () => {
+      runRef.current++;
+      callRef.current?.hangUp();
+      phoneRef.current?.stop();
+    },
+    [],
+  );
+
+  // Start from where the user is. Without permission the map shows India.
+  useEffect(() => {
+    locate()
+      .then((point) => {
+        setMe(point);
+        setFrom((prev) =>
+          prev.text ? prev : { text: "My location", pin: point },
+        );
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    resumeCalls();
+    post("/api/call/mode", {})
+      .then(setSettings)
+      .catch((err: Error) => setError(err.message));
+  }, []);
+
+  function hangUp() {
+    runRef.current++;
+    callRef.current?.hangUp();
+    callRef.current = null;
+    updateCall(recordRef.current.call, (c) =>
+      isOpen(c)
+        ? { status: "cancelled", endedAt: c.endedAt ?? Date.now() }
+        : {},
+    );
+  }
+
+  /** Rebuilds the list: places added by hand, then the best route places. */
+  function arrange(own: Added[], onRoute: Found[], count: number) {
+    setStops((prev) => {
+      const chosen = new Set(
+        onRoute
+          .filter((p) => !own.some((o) => o.id === p.id))
+          .sort((a, b) => a.rank - b.rank)
+          .slice(0, count)
+          .map((p) => p.id),
+      );
+      const ticked = new Set(prev.filter((s) => s.visited).map((s) => s.id));
+      return [
+        ...own.filter((p) => p.visited),
+        ...own.filter((p) => !p.visited),
+        ...onRoute
+          .filter((p) => chosen.has(p.id))
+          .map((p) => ({ ...p, visited: ticked.has(p.id) })),
+      ].map((p) => ({ ...p, status: "waiting" as const }));
+    });
+    setLines([]);
+  }
+
+  /** Asks for a route through everything, plus the places along it. */
+  async function plan(own: Added[], through: Point[], refit = true) {
+    setError("");
+    setSearching(true);
+    try {
+      const data = await post("/api/places", {
+        from,
+        to,
+        through: [...own.map((p) => p.point), ...through],
+      });
+      setRoute({ path: data.path });
+      setBends(through);
+      setFound(data.stops);
+      arrange(own, data.stops, along);
+      if (refit) setRouteCount((n) => n + 1);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function changeAdded(next: Added[]) {
+    setAdded(next);
+    arrange(next, found, along);
+    setRouteCount((n) => n + 1);
+    if (route) await plan(next, bends);
+  }
+
+  async function add(kind: Kind, place: Place) {
+    setDraft((prev) => ({ ...prev, [kind]: "" }));
+    await changeAdded([
+      ...added.filter((p) => p.id !== place.id),
+      { ...place, visited: kind === "visited" },
+    ]);
+  }
+
+  /** Adds a real Google place, with its name, address and phone. */
+  async function addById(kind: Kind, placeId: string) {
+    setError("");
+    setSearching(true);
+    try {
+      const { place } = await post("/api/place", { placeId });
+      await add(kind, place);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function changeAlong(count: number) {
+    setAlong(count);
+    if (found.length) arrange(added, found, count);
+  }
+
+  function changeEnd(which: "from" | "to", end: End) {
+    (which === "from" ? setFrom : setTo)(end);
+    setError("");
+    if (isSet(end)) setPicking(null);
+    // The old route no longer matches.
+    setRoute(null);
+    setBends([]);
+    setFound([]);
+    arrange(added, [], along);
+  }
+
+  /** Uses the device's position, or says what to do when it can't. */
+  async function fillMyLocation(which: "from" | "to") {
+    setError("");
+    try {
+      const point = await locate();
+      changeEnd(which, { text: "My location", pin: point });
+      setMe(point); // also moves the map there
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  function dropPin([lng, lat]: Point, placeId?: string) {
+    if (!picking) return;
+    const spot = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    if (picking === "from" || picking === "to") {
+      changeEnd(picking, { text: `Pin at ${spot}`, pin: [lng, lat] });
+      return;
+    }
+    setPicking(null);
+    if (placeId) {
+      addById(picking, placeId);
+      return;
+    }
+    // Not a Google place: use the name typed in the box, if there is one.
+    const pins = added.filter((p) => p.id.startsWith("pin:")).length;
+    add(picking, {
+      id: `pin:${spot}`,
+      name: draft[picking].trim() || `Pinned place ${pins + 1}`,
+      address: `Pin at ${spot}`,
+      phone: "",
+      point: [lng, lat],
+    });
+  }
+
+  async function findPlaces(event: FormEvent) {
+    event.preventDefault();
+    if (!item.trim()) {
+      setError("Enter the item you lost.");
+      return;
+    }
+    if (!isSet(from) || !isSet(to)) {
+      setError(
+        "Choose From and To from the suggestions, or drop a pin on the map.",
+      );
+      return;
+    }
+    setPicking(null);
+    await plan(added, bends);
+  }
+
+  function setStatus(index: number, status: Status) {
+    setStops((prev) =>
+      prev.map((s, i) => (i === index ? { ...s, status } : s)),
+    );
+  }
+
+  function begin() {
+    if (!item.trim()) {
+      setError("Enter the item you lost.");
+      return;
+    }
+    if (!settings) {
+      setError("Could not read the calling settings. Refresh the page.");
+      return;
+    }
+    if (settings.problem) {
+      setError(settings.problem);
+      return;
+    }
+    if (
+      phoning &&
+      calls.some((c) => c.attemptId && ["calling", "checking"].includes(c.status))
+    ) {
+      setError("Earlier phone calls are still finishing. Try again shortly.");
+      return;
+    }
+    if (settings.mode === "live" && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
+    // Places you visited are asked first; route order is kept otherwise.
+    const order = [...stops].sort(
+      (a, b) => Number(b.visited) - Number(a.visited),
+    );
+    queueRef.current = order;
+    recordRef.current.search = crypto.randomUUID();
+    setStops(order.map((s) => ({ ...s, status: "waiting" })));
+    if (phoning) ring(settings, order);
+    else ask(0);
+  }
+
+  /** Rings the places by phone, several at a time. */
+  function ring({ mode, lines, testNumbers }: Settings, order: Stop[]) {
+    const run = ++runRef.current;
+    const current = () => run === runRef.current;
+    setError("");
+    setRunning(true);
+    phoneRef.current = startPhoneSearch({
+      mode,
+      lines,
+      testNumbers: mode === "test" ? testNumbers : 0,
+      search: recordRef.current.search,
+      stops: order,
+      lost: { objects: item, language, description, notes },
+      onStop: (id, change) => {
+        if (current())
+          setStops((prev) =>
+            prev.map((s) => (s.id === id ? { ...s, ...change } : s)),
+          );
+      },
+      onError: (message) => current() && setError(message),
+      onDone: () => current() && setRunning(false),
+    });
+  }
+
+  /** The user decides a phone call the agent could not. */
+  function answerPhone(record: string, found: boolean) {
+    const call = calls.find((c) => c.id === record);
+    if (!call) return;
+    const status = found ? "match" : "notfound";
+    updateCall(record, () => ({ byHand: true, status }));
+    if (call.search !== recordRef.current.search) return;
+    setStops((prev) =>
+      prev.map((s) => (s.id === call.placeId ? { ...s, status } : s)),
+    );
+    if (found) phoneRef.current?.stop();
+  }
+
+  async function ask(index: number) {
+    hangUp();
+    const run = runRef.current;
+    setError("");
+    setLines([]);
+    setStatus(index, "calling");
+    const shop = queueRef.current[index];
+    const record = crypto.randomUUID();
+    recordRef.current.call = record;
+    addCall({
+      id: record,
+      search: recordRef.current.search,
+      item,
+      place: shop.name,
+      address: shop.address,
+      phone: shop.phone,
+      visited: shop.visited,
+      status: "calling",
+      lines: [],
+    });
+    let ended = false;
+    const call = startCall(
+      { objects: item, placeName: shop.name, language, description, notes },
+      (line) => {
+        if (run !== runRef.current) return;
+        setLines((prev) => joinLine(prev, line));
+        updateCall(record, (c) => ({ lines: joinLine(c.lines, line) }));
+      },
+      (interactionId) => {
+        ended = true;
+        if (run !== runRef.current) return;
+        setStatus(index, "checking");
+        updateCall(record, () => ({
+          status: "checking",
+          endedAt: Date.now(),
+          interactionId,
+        }));
+      },
+    );
+    callRef.current = call;
+    try {
+      const { result, lines: saved, ...details } = await call.done;
+      if (run !== runRef.current) return;
+      if (saved?.length) {
+        setLines(saved);
+        updateCall(record, () => ({ lines: saved }));
+      }
+      if (result === "unclear") {
+        const problem = "The agent did not get a clear answer.";
+        setReason(problem);
+        setStatus(index, "reply");
+        updateCall(record, () => ({ ...details, status: "reply", problem }));
+      } else settle(index, result === "match", details);
+    } catch (err) {
+      if (run !== runRef.current) return;
+      const message = (err as Error).message;
+      if (ended) {
+        // The talk happened, so let the user finish it by hand.
+        setReason(message);
+        setStatus(index, "reply");
+        updateCall(record, () => ({ status: "reply", problem: message }));
+      } else {
+        setStatus(index, "failed");
+        setError(message);
+        updateCall(record, () => ({
+          status: "failed",
+          endedAt: Date.now(),
+          problem: message,
+        }));
+      }
+    }
+  }
+
+  /** The user decides a call the agent could not. */
+  function answer(index: number, found: boolean) {
+    updateCall(recordRef.current.call, () => ({ byHand: true }));
+    settle(index, found);
+  }
+
+  function settle(
+    index: number,
+    found: boolean,
+    details: Pick<Stop, "whereFound" | "whoHasIt" | "notes"> = {},
+  ) {
+    updateCall(recordRef.current.call, () => ({
+      ...details,
+      status: found ? "match" : "notfound",
+    }));
+    if (found) {
+      setStops((prev) =>
+        prev.map((s, i) =>
+          i === index
+            ? {
+                ...s,
+                whereFound: "",
+                whoHasIt: "",
+                notes: "",
+                ...details,
+                status: "match",
+              }
+            : i > index
+              ? { ...s, status: "skipped" }
+              : s,
+        ),
+      );
+      return;
+    }
+    setStops((prev) =>
+      prev.map((s, i) =>
+        i === index ? { ...s, notes: details.notes, status: "notfound" } : s,
+      ),
+    );
+    if (index + 1 < stops.length) ask(index + 1);
+  }
+
+  function reset() {
+    hangUp();
+    phoneRef.current?.stop();
+    setRunning(false);
+    setError("");
+    setLines([]);
+    setStops((prev) => prev.map((s) => ({ ...s, status: "waiting" })));
+  }
+
+  const locked = busy || searching;
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-[1800px] flex-col gap-4 p-4 md:h-dvh md:min-h-[640px] md:px-6">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-bold tracking-tight">Find It</h1>
+        <div
+          role="tablist"
+          aria-label="Views"
+          className="order-last flex w-full rounded-lg border border-line p-0.5 text-sm font-medium sm:order-none sm:mr-auto sm:ml-4 sm:w-auto"
+        >
+          {(
+            [
+              ["search", "Search"],
+              ["calls", "Calls"],
+            ] as const
+          ).map(([name, label]) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              id={`tab-${name}`}
+              aria-selected={tab === name}
+              aria-controls={`panel-${name}`}
+              onClick={() => setTab(name)}
+              className={`flex h-9 flex-1 items-center justify-center gap-2 rounded-md px-4 sm:h-8 ${tab === name ? "bg-lavender text-navy" : "text-muted hover:text-white"}`}
+            >
+              {label}
+              {name === "calls" && callCount > 0 && (
+                <span className="text-xs tabular-nums opacity-80">
+                  {callCount}
+                </span>
+              )}
+              {name === "calls" && busy && (
+                <span
+                  className="size-2 animate-pulse rounded-full bg-route"
+                  aria-label="Call in progress"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <main
+        role="tabpanel"
+        id="panel-search"
+        aria-labelledby="tab-search"
+        className={`${tab === "search" ? "grid" : "hidden"} min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[330px_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]`}
+      >
+        <form
+          onSubmit={findPlaces}
+          noValidate
+          className="grid grid-cols-2 gap-x-2 gap-y-2 rounded-xl border border-line bg-panel p-3 text-xs text-muted"
+        >
+          <label className="min-w-0">
+            Lost item(s)
+            <input
+              className={INPUT}
+              value={item}
+              maxLength={80}
+              disabled={locked}
+              onChange={(e) => setItem(e.target.value)}
+            />
+          </label>
+          <label className="min-w-0">
+            Description
+            <input
+              className={INPUT}
+              value={description}
+              maxLength={200}
+              placeholder="Leather, card inside"
+              disabled={locked}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
+          <label className="col-span-2">
+            Additional notes
+            <input
+              className={INPUT}
+              value={notes}
+              maxLength={200}
+              placeholder="Lost around 5 PM, near the billing counter"
+              disabled={locked}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </label>
+          <label className="col-span-2 flex items-center gap-2">
+            <span className="w-14 shrink-0">Speak in</span>
+            <select
+              className={`${INPUT} mt-0 cursor-pointer`}
+              value={language}
+              disabled={locked}
+              onChange={(e) => setLanguage(e.target.value as Language)}
+            >
+              {Object.entries(LANGUAGES).map(([name, own]) => (
+                <option key={name} value={name}>
+                  {own ? `${name} · ${own}` : name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {(["from", "to"] as const).map((which) => (
+            <EndField
+              key={which}
+              label={which === "from" ? "From" : "To"}
+              end={which === "from" ? from : to}
+              disabled={locked}
+              picking={picking === which}
+              near={me}
+              onChange={(end) => changeEnd(which, end)}
+              onLocate={() => fillMyLocation(which)}
+              onPick={() => setPicking(picking === which ? null : which)}
+            />
+          ))}
+          {LISTS.map(({ kind, label, hint }) => {
+            const own = added.filter((p) => p.visited === (kind === "visited"));
+            return (
+              <Fragment key={kind}>
+                <EndField
+                  label={label}
+                  end={{ text: draft[kind] }}
+                  near={me}
+                  disabled={locked}
+                  placeholder={hint}
+                  picking={picking === kind}
+                  onChange={({ text, placeId }) => {
+                    setDraft((prev) => ({ ...prev, [kind]: text }));
+                    if (placeId) addById(kind, placeId);
+                  }}
+                  onPick={() => setPicking(picking === kind ? null : kind)}
+                />
+                {own.length > 0 && (
+                  <ul
+                    aria-label={label}
+                    className="col-span-2 flex max-h-16 flex-wrap gap-1.5 overflow-y-auto pl-16"
+                  >
+                    {own.map((p) => (
+                      <li
+                        key={p.id}
+                        className="flex max-w-full items-center rounded-full border border-line pl-2.5 text-white"
+                      >
+                        <span className="truncate">{p.name}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${p.name}`}
+                          disabled={locked}
+                          onClick={() =>
+                            changeAdded(added.filter((a) => a.id !== p.id))
+                          }
+                          className="grid size-7 shrink-0 place-items-center text-base text-muted hover:text-white"
+                        >
+                          ×
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Fragment>
+            );
+          })}
+          <label className="col-span-2 flex items-center gap-3">
+            <span className="shrink-0">Find along the route</span>
+            <input
+              type="range"
+              min={0}
+              max={MAX_ALONG}
+              value={along}
+              disabled={locked}
+              onChange={(e) => changeAlong(Number(e.target.value))}
+              className="h-8 min-w-0 flex-1 cursor-pointer accent-lavender"
+            />
+            <output className="w-5 text-right text-sm font-semibold text-white">
+              {along}
+            </output>
+          </label>
+          <button
+            type="submit"
+            disabled={locked}
+            className={`col-span-2 ${stops.length ? `${SECONDARY} text-white` : PRIMARY}`}
+          >
+            {searching ? "Searching..." : "Find places on my route"}
+          </button>
+          {error && (
+            <p
+              role="alert"
+              className="col-span-2 rounded-lg border border-red-400/60 bg-red-950/50 px-3 py-2 break-words text-red-100"
+            >
+              {error}
+            </p>
+          )}
+        </form>
+
+        <GoogleMap
+          me={me}
+          routeCount={routeCount}
+          route={route}
+          stops={stops}
+          from={from}
+          to={to}
+          picking={locked ? null : picking}
+          onPin={dropPin}
+          bends={bends}
+          onBend={locked ? null : (next) => plan(added, next, false)}
+        />
+
+        <section
+          aria-label="Results"
+          className="[scrollbar-color:var(--color-line)_transparent] [scrollbar-width:thin] md:min-h-0 md:overflow-y-auto"
+        >
+          {stops.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-line p-4 text-sm text-muted">
+              Add places by search or by tapping the map, find more along your
+              route, or both. The agent asks each one.
+              {settings?.mode === "practice" &&
+                " You play the person who answers."}
+            </p>
+          ) : (
+            <>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="text-xs text-muted">
+                  {fresh
+                    ? `${stops.length} ${stops.length === 1 ? "place" : "places"} to ask. Tick any you visited`
+                    : "Visited places first"}
+                  <span className="block">Places from Google Maps</span>
+                  {settings && (
+                    <span
+                      className={`block ${settings.mode === "live" ? "text-route" : ""}`}
+                    >
+                      {settings.mode === "live"
+                        ? "Calls go to the real places"
+                        : settings.mode === "test"
+                          ? "Test: calls go to your own numbers"
+                          : "Practice: you answer in this browser"}
+                    </span>
+                  )}
+                </p>
+                {busy ? (
+                  <button type="button" onClick={reset} className={SECONDARY}>
+                    Start over
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={begin}
+                    onBlur={() => setConfirming(false)}
+                    disabled={searching}
+                    className={PRIMARY}
+                  >
+                    {confirming
+                      ? `Yes, call ${stops.length} real ${stops.length === 1 ? "place" : "places"}`
+                      : finished
+                        ? "Find it again"
+                        : "Find it"}
+                  </button>
+                )}
+              </div>
+              <ol className="flex flex-col gap-1.5">
+                {stops.map((stop, i) => (
+                  <li
+                    key={stop.id}
+                    ref={i === activeIndex ? activeRef : undefined}
+                    className={`scroll-my-4 rounded-lg border px-2.5 py-1.5 ${CARD[stop.status]}`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-sm font-semibold break-words">
+                          {i + 1}. {stop.name}
+                        </h2>
+                        {stop.status === "match" && stop.whereFound && (
+                          <p className="mt-1 text-sm break-words">
+                            <b>Where:</b> {stop.whereFound}
+                          </p>
+                        )}
+                        {stop.status === "match" && stop.whoHasIt && (
+                          <p className="mt-1 text-sm break-words">
+                            <b>With:</b> {stop.whoHasIt}
+                          </p>
+                        )}
+                        {["match", "notfound"].includes(stop.status) &&
+                          stop.notes && (
+                            <p className="mt-1 text-sm break-words">
+                              <b>Notes:</b> {stop.notes}
+                            </p>
+                          )}
+                        {(stop.phone || stop.address) && (
+                          <p className="truncate text-xs opacity-70">
+                            {[stop.phone, stop.address]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                      <div className="shrink-0 text-right text-xs">
+                        {fresh ? (
+                          <label className="flex cursor-pointer items-center gap-2 py-1">
+                            <input
+                              type="checkbox"
+                              className="size-4 accent-lavender"
+                              checked={stop.visited}
+                              onChange={(e) => {
+                                const visited = e.target.checked;
+                                setAdded((prev) =>
+                                  prev.map((p) =>
+                                    p.id === stop.id ? { ...p, visited } : p,
+                                  ),
+                                );
+                                setStops((prev) =>
+                                  prev.map((s) =>
+                                    s.id === stop.id ? { ...s, visited } : s,
+                                  ),
+                                );
+                              }}
+                            />
+                            Visited
+                          </label>
+                        ) : (
+                          <>
+                            <p className="font-medium" aria-live="polite">
+                              {STATUS_TEXT[stop.status]}
+                            </p>
+                            <p className="text-xs opacity-70">
+                              {stop.visited ? "visited" : "passed by"}
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {phoning && stop.status === "reply" && (
+                      <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
+                        <p className="col-span-2 text-muted">
+                          No clear answer. The Calls tab has what was said. You
+                          decide:
+                        </p>
+                        {([true, false] as const).map((yes) => (
+                          <button
+                            key={String(yes)}
+                            type="button"
+                            onClick={() =>
+                              answerPhone(
+                                calls.find(
+                                  (c) =>
+                                    c.placeId === stop.id &&
+                                    c.status === "reply",
+                                )?.id ?? "",
+                                yes,
+                              )
+                            }
+                            className={
+                              yes
+                                ? "h-10 rounded-lg bg-mint font-semibold text-navy md:h-9"
+                                : SECONDARY
+                            }
+                          >
+                            {yes ? "Yes" : "No"}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {i === activeIndex && (
+                      <div className="mt-3 flex flex-col gap-3 text-sm">
+                        {stop.status !== "failed" && (
+                          <div className="flex flex-col gap-1.5">
+                            {lines.length === 0 &&
+                              stop.status === "calling" && (
+                                <p className="text-muted">
+                                  Connecting the agent...
+                                </p>
+                              )}
+                            {lines.slice(-4).map((line, n) => (
+                              <p key={n} className="break-words">
+                                <span
+                                  className={
+                                    line.role === "agent"
+                                      ? "text-lavender"
+                                      : "text-mint"
+                                  }
+                                >
+                                  {line.role === "agent"
+                                    ? "Agent: "
+                                    : "Place: "}
+                                </span>
+                                {line.text}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                        {stop.status === "calling" && (
+                          <button
+                            type="button"
+                            onClick={() => callRef.current?.hangUp()}
+                            className={SECONDARY}
+                          >
+                            End call
+                          </button>
+                        )}
+                        {stop.status === "reply" && (
+                          <div className="grid grid-cols-2 gap-3">
+                            <p className="col-span-2 text-muted">
+                              {reason} You decide:
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => answer(i, true)}
+                              className="h-11 rounded-lg bg-mint font-semibold text-navy"
+                            >
+                              Yes
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => answer(i, false)}
+                              className={SECONDARY}
+                            >
+                              No
+                            </button>
+                          </div>
+                        )}
+                        {stop.status === "failed" && (
+                          <button
+                            type="button"
+                            onClick={() => ask(i)}
+                            className={PRIMARY}
+                          >
+                            Try again
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {noMatch && (
+                <p className="mt-3 text-sm text-muted">
+                  No luck at any of these places.
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      </main>
+
+      {/* The search stays mounted above, so a call keeps going here. */}
+      {tab === "calls" && (
+        <main
+          role="tabpanel"
+          id="panel-calls"
+          aria-labelledby="tab-calls"
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <CallDashboard
+            waiting={busy ? stops.filter((s) => s.status === "waiting") : []}
+            onEnd={() => callRef.current?.hangUp()}
+            onAnswer={(call, found) =>
+              call.attemptId
+                ? answerPhone(call.id, found)
+                : answer(activeIndex, found)
+            }
+          />
+        </main>
+      )}
+    </div>
+  );
+}
