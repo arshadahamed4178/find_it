@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     return fail("Send JSON.", 415);
   const body = await request.json().catch(() => null);
 
-  const phone = phoneSettings(body?.mode === "test");
+  const phone = await phoneSettings(body?.mode === "test");
   if (phone.problem) return fail(phone.problem, 500);
   if (phone.mode === "practice" || body?.mode !== phone.mode)
     return fail("The calling mode has changed. Refresh the page.", 409);

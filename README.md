@@ -160,8 +160,8 @@ route**. Drag the orange line to change the route.
 
 Contacts are saved in `test-numbers.json`, which git ignores, so they are not
 uploaded with the code. The tab shows what is in that file, and you can also edit
-it by hand; `test-numbers.example.json` shows the format. Hosts that do not let the app save files, such as Vercel, cannot store
-contacts.
+it by hand; `test-numbers.example.json` shows the format. On
+Vercel, which cannot save files, each visitor's contacts stay in their own browser.
 
 ### Check the code
 

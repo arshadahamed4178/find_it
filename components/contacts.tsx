@@ -33,7 +33,7 @@ const isApple = () =>
 const MAX_CONTACTS = 50;
 const SHOWN = 100;
 
-/** The Contacts tab: shows and changes the people in test-numbers.json. */
+/** The Contacts tab: shows and changes the people who ring in debug mode. */
 export default function Contacts({
   settings,
   busy,
@@ -50,6 +50,7 @@ export default function Contacts({
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const [inBrowser, setInBrowser] = useState(false); // not in the file
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   // This tab is only drawn in the browser, so the device can be checked here.
@@ -101,7 +102,10 @@ export default function Contacts({
   useEffect(() => {
     const load = () =>
       post("/api/contacts", { op: "list" }).then(
-        (answer) => setContacts(answer.contacts),
+        (answer) => {
+          setContacts(answer.contacts);
+          setInBrowser(answer.inBrowser);
+        },
         (err: Error) => setMessage(err.message),
       );
     load();
@@ -202,8 +206,8 @@ export default function Contacts({
         )}
         <p className="mt-1 text-muted">
           {settings.debug
-            ? "The people you tick ring instead of the real places. They answer as if they work there."
-            : "Real is on, so these people will not ring. Switch to Debug at the top to call them."}
+            ? "The agent calls the people you tick instead of the real places. They answer as if they work there."
+            : "Real mode is on, so these people will not be called. Switch to Debug at the top to call them."}
         </p>
         {settings.mode === "practice" && (
           <p className="mt-3 rounded-md bg-panel p-3 text-sm text-muted wide:text-xs">
@@ -214,7 +218,9 @@ export default function Contacts({
 
         <h3 className="mt-5 border-t border-line pt-4 font-medium">
           My contacts
-          {contacts?.length && settings.debug ? ` · ${picked} will ring` : ""}
+          {contacts?.length && settings.debug
+            ? ` · ${picked} will be called`
+            : ""}
         </h3>
         {contacts?.length ? (
           <ul className="mt-1 divide-y divide-line">
@@ -418,7 +424,7 @@ export default function Contacts({
         <p className="mt-3 text-sm text-muted wide:text-xs">
           {busy
             ? "Contacts are locked while calls are running."
-            : "Saved in test-numbers.json. Only add people who agreed to be called."}
+            : `${inBrowser ? "Saved only in this browser." : "Saved in test-numbers.json."} Only add people who agreed to be called.`}
         </p>
       </div>
     </div>

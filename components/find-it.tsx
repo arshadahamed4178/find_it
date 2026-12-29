@@ -574,35 +574,24 @@ export default function FindIt() {
       <header className="flex flex-wrap items-center justify-between gap-x-8 border-b border-line px-4 pt-3 sm:h-14 sm:flex-nowrap sm:pt-0">
         <h1 className="text-lg font-semibold">Find It</h1>
         {settings && settings.mode !== "practice" && (
-          <div className="contents">
-            <div
-              role="radiogroup"
-              aria-label="Who gets called"
-              className="flex shrink-0 rounded-md border border-edge p-0.5 text-sm font-medium sm:order-3"
-            >
-              {([true, false] as const).map((debug) => (
-                <button
-                  key={String(debug)}
-                  type="button"
-                  role="radio"
-                  aria-checked={settings.debug === debug}
-                  disabled={locked || (!debug && settings.forced)}
-                  onClick={() => switchMode(debug)}
-                  className={`h-10 rounded px-3 sm:h-8 ${settings.debug !== debug ? "text-muted hover:text-white" : debug ? "bg-lavender text-navy" : "bg-route text-navy"}`}
-                >
-                  {debug ? "Debug" : "Real"}
-                </button>
-              ))}
-            </div>
-            <p
-              role="status"
-              className={`w-full pt-1 text-sm sm:order-2 sm:w-auto sm:pt-0 sm:text-right ${settings.debug ? "text-muted" : "text-orange-300"}`}
-            >
-              {settings.debug
-                ? "Only your contacts will ring."
-                : "Real places will ring."}
-              {settings.forced && " Real is locked in .env.local."}
-            </p>
+          <div
+            role="radiogroup"
+            aria-label="Who gets called"
+            className="flex shrink-0 rounded-md border border-edge p-0.5 text-sm font-medium sm:order-3"
+          >
+            {([true, false] as const).map((debug) => (
+              <button
+                key={String(debug)}
+                type="button"
+                role="radio"
+                aria-checked={settings.debug === debug}
+                disabled={locked || (!debug && settings.forced)}
+                onClick={() => switchMode(debug)}
+                className={`h-10 rounded px-3 sm:h-8 ${settings.debug !== debug ? "text-muted hover:text-white" : debug ? "bg-lavender text-navy" : "bg-route text-navy"}`}
+              >
+                {debug ? "Debug" : "Real"}
+              </button>
+            ))}
           </div>
         )}
         <div
@@ -651,6 +640,20 @@ export default function FindIt() {
           ))}
         </div>
       </header>
+      {settings && settings.mode !== "practice" && (
+        <p
+          role="status"
+          className={`border-b border-line px-4 py-2 text-sm ${settings.debug ? "bg-panel" : "bg-route font-medium text-navy"}`}
+        >
+          <b className="font-semibold">
+            {settings.debug ? "Debug mode: " : "Real mode: "}
+          </b>
+          {settings.debug
+            ? "The agent phones only your contacts. They act as the shopkeepers, so no real shop gets a call."
+            : "The agent phones the real places on your route, from 9 AM to 9 PM."}
+          {settings.forced && " Real is locked."}
+        </p>
+      )}
 
       <main
         role="tabpanel"

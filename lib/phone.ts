@@ -6,11 +6,11 @@ import type { CallMode } from "@/lib/stops";
 const MAX_LIVE_CALLS = 4;
 
 /**
- * Who gets called. Debug mode rings the ticked contacts in test-numbers.json.
+ * Who gets called. Debug mode rings the contacts you ticked.
  * Real mode rings the places, and needs both the switch in the app and
  * CALL_TEST_MODE=false; anything else there, a typo included, locks debug mode.
  */
-export function phoneSettings(debug = true) {
+export async function phoneSettings(debug = true) {
   const read = (name: string) => process.env[name]?.trim() ?? "";
   const connection = read("SARVAM_CONNECTION_ID");
   const callerId = read("SARVAM_PHONE_NUMBER");
@@ -22,7 +22,7 @@ export function phoneSettings(debug = true) {
     !connection && !callerId ? "practice" : live ? "live" : "test";
 
   const list =
-    mode === "test" ? readContacts() : { contacts: [], problem: null };
+    mode === "test" ? await readContacts() : { contacts: [], problem: null };
   const testers = list.contacts.filter((c) => c.on);
 
   let problem: string | null = null;
