@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import CallDashboard from "@/components/call-dashboard";
+import DebugMode from "@/components/debug-mode";
 import EndField from "@/components/end-field";
 import GoogleMap from "@/components/google-map";
 import {
@@ -18,14 +19,15 @@ import type { Point } from "@/lib/geo";
 import { locate } from "@/lib/location";
 import { resumeCalls, startPhoneSearch } from "@/lib/phone-search";
 import {
+  DEBUG_KEY,
   isSet,
   MAX_ALONG,
-  type CallMode,
   type End,
   type Found,
   type Picking,
   type Place,
   type Route,
+  type Settings,
   type Status,
   type Stop,
 } from "@/lib/stops";
@@ -64,13 +66,6 @@ const PRIMARY =
   "h-10 rounded-lg bg-lavender px-4 text-sm font-semibold md:h-9 text-navy hover:bg-[#cabfff]";
 const SECONDARY =
   "h-10 rounded-lg border border-line px-4 text-sm font-medium md:h-9 hover:border-lavender";
-
-type Settings = {
-  mode: CallMode;
-  problem: string | null;
-  lines: number;
-  testNumbers: number;
-};
 
 /** A place the user added by hand, from the search box or the map. */
 type Added = Place & { visited: boolean };
@@ -168,7 +163,7 @@ export default function FindIt() {
 
   useEffect(() => {
     resumeCalls();
-    post("/api/call/mode", {})
+    post("/api/call/mode", { debug: localStorage.getItem(DEBUG_KEY) === "1" })
       .then(setSettings)
       .catch((err: Error) => setError(err.message));
   }, []);
@@ -569,6 +564,16 @@ export default function FindIt() {
             </button>
           ))}
         </div>
+        {settings && (
+          <DebugMode
+            settings={settings}
+            busy={busy}
+            onSettings={(next) => {
+              setSettings(next);
+              setConfirming(false);
+            }}
+          />
+        )}
       </header>
 
       <main
@@ -759,7 +764,7 @@ export default function FindIt() {
                       {settings.mode === "live"
                         ? "Calls go to the real places"
                         : settings.mode === "test"
-                          ? "Test: calls go to your own numbers"
+                          ? "Debug: calls go to your contacts"
                           : "Practice: you answer in this browser"}
                     </span>
                   )}

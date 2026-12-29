@@ -1,0 +1,4 @@
+[
+  { "name": "Friend", "phone": "98xxxxxxxx", "on": true },
+  { "name": "Office", "phone": "97xxxxxxxx", "on": false }
+]

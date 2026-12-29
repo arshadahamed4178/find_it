@@ -16,6 +16,19 @@ export type Status =
 /** Who answers: you in the browser, your own numbers, or the real places. */
 export type CallMode = "practice" | "test" | "live";
 
+/** Who will be called, as the server sees it. */
+export type Settings = {
+  mode: CallMode;
+  debug: boolean; // contacts ring instead of real places
+  forced: boolean; // .env.local keeps debug mode on
+  problem: string | null;
+  lines: number;
+  testNumbers: number;
+};
+
+/** Where the browser remembers the debug mode switch. */
+export const DEBUG_KEY = "find-it-debug";
+
 export type Place = {
   id: string;
   name: string;

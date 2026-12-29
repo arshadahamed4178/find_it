@@ -5,7 +5,7 @@ import type { CallMode, Stop } from "@/lib/stops";
 const CHECK_EVERY = 3_000;
 const RETRY_AFTER = 60_000;
 const MAX_TRIES = 2; // the first call and one more
-const LONGEST_CALL = 6 * 60_000; // ringing, three minutes of talk, and spare
+const LONGEST_CALL = 13 * 60_000; // ringing, ten minutes of talk, and spare
 const LONGEST_CHECK = 90_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

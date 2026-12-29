@@ -1,6 +1,6 @@
 # The Sarvam agent
 
-The agent "Find It" (`Find-It-6eceb677-6bfc`) talks to the place, decides
+The agent "Find It" (set in `SARVAM_AGENT_ID`) talks to the place, decides
 whether it has the item, and ends the call. Our code picks the place, sends the
 inputs, reads the decision and moves on.
 
@@ -19,6 +19,9 @@ inputs, reads the decision and moves on.
   asks only for missing details. It never repeats itself
 - **When found:** it checks the item, asks where it was found and who has it now,
   and only then ends the call
+- **Waiting:** it stays on the line while the person goes to check. After 45
+  seconds of silence it checks on them, up to three times, and never ends the call
+  because of silence. A call can last 10 minutes at most
 - **Tools:** none of our own. Voicemail detection is on; the app treats voicemail
   as no answer
 - **Greeting:** set by the app for each language, in `lib/greetings.ts`

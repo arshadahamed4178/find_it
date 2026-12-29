@@ -1,8 +1,9 @@
 import { LANGUAGES, type Language } from "@/lib/agent";
+import { mask, toIndian } from "@/lib/contacts";
 import { fail, readEnv } from "@/lib/env";
 import { google, googleError } from "@/lib/google";
 import { greeting } from "@/lib/greetings";
-import { mask, phoneSettings, toIndian } from "@/lib/phone";
+import { phoneSettings } from "@/lib/phone";
 import { agentVariables, SARVAM_ENV } from "@/lib/sarvam";
 
 // Real places are only rung between 9 AM and 9 PM, India time.
@@ -14,7 +15,7 @@ const skip = (code: "nophone" | "busy", error: string) =>
   Response.json({ code, error }, { status: 409 });
 
 /**
- * Rings one place, or one of your own numbers in test mode. The page never
+ * Rings one place, or one of your contacts in debug mode. The page never
  * sends a phone number: this route alone decides who is called.
  */
 export async function POST(request: Request) {
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
     return fail("Send JSON.", 415);
   const body = await request.json().catch(() => null);
 
-  const phone = phoneSettings();
+  const phone = phoneSettings(body?.mode === "test");
   if (phone.problem) return fail(phone.problem, 500);
   if (phone.mode === "practice" || body?.mode !== phone.mode)
     return fail("The calling mode has changed. Refresh the page.", 409);
@@ -38,10 +39,13 @@ export async function POST(request: Request) {
   if (problem) return fail(problem, 500);
 
   let to: string | null;
+  let who = "";
   if (phone.mode === "test") {
     const index = Number(body?.testIndex);
-    to = phone.testNumbers[Number.isInteger(index) ? index : 0] ?? null;
-    if (!to) return fail("Your test numbers have changed. Refresh.", 409);
+    const tester = phone.testers[Number.isInteger(index) ? index : 0];
+    if (!tester) return fail("Your contacts have changed. Refresh.", 409);
+    to = tester.phone;
+    who = `${tester.name || "your contact"}, `;
   } else {
     const hour = Number(
       new Intl.DateTimeFormat("en-GB", {
@@ -111,7 +115,7 @@ export async function POST(request: Request) {
 
   const data = await res.json().catch(() => null);
   if (res.ok && typeof data?.attempt_id === "string")
-    return Response.json({ attemptId: data.attempt_id, dialed: mask(to) });
+    return Response.json({ attemptId: data.attempt_id, dialed: who + mask(to) });
 
   const reason = String(
     data?.error?.data?.details ?? data?.error?.message ?? data?.detail ?? "",

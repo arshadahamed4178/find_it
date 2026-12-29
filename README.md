@@ -76,8 +76,8 @@ It starts in practice mode, so no phone rings until you set up a Sarvam number.
 | Mode | Settings in `.env.local` | Who answers |
 | --- | --- | --- |
 | Practice | `SARVAM_CONNECTION_ID` and `SARVAM_PHONE_NUMBER` empty | You, in the browser |
-| Test | Both filled in, `CALL_TEST_MODE=true` | Your own numbers in `TEST_PHONE_NUMBERS` |
-| Live | Both filled in, `CALL_TEST_MODE=false` | The real places, by phone |
+| Test | Both filled in, and `CALL_TEST_MODE=true` or **Debug mode** on in the app | The contacts you ticked in **Debug mode** |
+| Live | Both filled in, `CALL_TEST_MODE=false`, and **Debug mode** off | The real places, by phone |
 
 Practice asks one place at a time. In test and live:
 
@@ -122,11 +122,19 @@ route**. Drag the orange line to change the route.
 1. Get a phone number in the Sarvam dashboard, under **Deploy > Phone Numbers**.
 2. In `.env.local`, fill in `SARVAM_CONNECTION_ID`, `SARVAM_PHONE_NUMBER` and
    `SARVAM_AGENT_VERSION`. Keep `CALL_TEST_MODE=true`.
-3. Put your own numbers in `TEST_PHONE_NUMBERS`, separated by commas. Only add
-   people who have agreed to be called.
-4. Restart the app and click **Find it**. Your phones ring instead of the places.
+3. Restart the app and click **Debug mode** in the top bar. Add contacts and tick
+   who should ring. Only add people who have agreed to be called. In Chrome on
+   Android, over `https`, you can also pick from your phone's contacts. On any
+   device, **Choose from a contacts file** reads a `.vcf` or `.csv` export from
+   Google Contacts or your phone. Only the people you tick are saved.
+4. Click **Find it**. Your contacts' phones ring instead of the places.
 5. Let one call ring out. It should show **No answer** and be tried again after a
    minute.
+
+Contacts are saved in `test-numbers.json`, which git ignores, so the numbers stay
+private. You can also edit that file by hand; `test-numbers.example.json` shows the
+format. Hosts that do not let the app save files, such as Vercel, cannot store
+contacts.
 
 ### Check the code
 

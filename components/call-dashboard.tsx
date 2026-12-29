@@ -230,7 +230,7 @@ function Outcome({ call }: { call: CallRecord }) {
     [
       "Rang",
       call.dialed &&
-        `${call.mode === "test" ? "Your test" : "The place's"} ${call.dialed}`,
+        (call.mode === "test" ? call.dialed : `The place's ${call.dialed}`),
     ],
     ["Where it was found", call.whereFound],
     ["Who has it now", call.whoHasIt],

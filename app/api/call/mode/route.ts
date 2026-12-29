@@ -1,10 +1,19 @@
 import { phoneSettings } from "@/lib/phone";
 
 /** Tells the page who will be called, without revealing any number. */
-export async function POST() {
-  const { mode, problem, lines, testNumbers } = phoneSettings();
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  const wanted = body?.debug === true;
+  const { mode, forced, problem, lines, testers } = phoneSettings(wanted);
   return Response.json(
-    { mode, problem, lines, testNumbers: testNumbers.length },
+    {
+      mode,
+      forced,
+      debug: forced || wanted,
+      problem,
+      lines,
+      testNumbers: testers.length,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

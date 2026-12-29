@@ -31,7 +31,7 @@ export type Result = {
   notes: string; // anything else important the shop said
 };
 
-const MAX_CALL_MS = 200_000; // stops a forgotten call from using up credits
+const MAX_CALL_MS = 620_000; // just over the agent's own 10-minute limit
 
 export type Call = { done: Promise<Result>; hangUp: () => void };
 
